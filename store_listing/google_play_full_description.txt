@@ -1,0 +1,18 @@
+Collect release files from multiple Flutter projects into one destination, organized by project. Save your paths once and repeat collections whenever you have new builds.
+
+Collect:
+
+- Android APK and AAB files
+- Windows EXE, MSIX, and DLL files
+- Complete Flutter web builds with their folder structure preserved
+- Store listing folders and their nested files
+- Top-level PowerShell and JSON files from scripts and tool
+- VS Code JSON files with their folder structure preserved
+
+Matching Play Store icons can be copied from sibling icon folders into a project's web build before collection.
+
+Choose Automatic to create project folders, collect configured outputs, and remove empty destination folders. Missing files or a failed step do not prevent later steps from running. Use Manual to copy one output type or clean folders. Follow active source and destination paths and review step results in Process.
+
+Built-in Help explains setup and file handling. Contact sends support questions, and Responses fetches submissions for this app. Both support features need an internet connection; file collection works offline.
+
+Build the outputs you need before collecting. App Grab copies files already available on a filesystem your device can access; it does not build projects, publish releases, upload files, or delete source artifacts. Existing destination files are replaced when paths match. Adding a matched icon to a source web build is the only project-folder write.

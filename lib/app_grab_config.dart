@@ -1,0 +1,90 @@
+class AppGrabConfig {
+  const AppGrabConfig({
+    required this.baseFolder,
+    required this.destinationFolder,
+    required this.windowsOutput,
+    required this.apkOutput,
+    required this.aabOutput,
+    required this.webOutput,
+    required this.vscodeOutput,
+  });
+
+  final String baseFolder;
+  final String destinationFolder;
+  final String windowsOutput;
+  final String apkOutput;
+  final String aabOutput;
+  final String webOutput;
+  final String vscodeOutput;
+
+  static const String defaultWindowsOutput =
+      r'\build\windows\x64\runner\Release';
+  static const String defaultApkOutput =
+      r'\build\app\outputs\apk\release\app-release.apk';
+  static const String defaultAabOutput =
+      r'\build\app\outputs\bundle\release\app-release.aab';
+  static const String defaultWebOutput = r'\build\web';
+  static const String defaultVscodeOutput = r'\.vscode';
+
+  static const AppGrabConfig defaults = AppGrabConfig(
+    baseFolder: r'G:\My Drive',
+    destinationFolder: r'G:\My Drive',
+    windowsOutput: defaultWindowsOutput,
+    apkOutput: defaultApkOutput,
+    aabOutput: defaultAabOutput,
+    webOutput: defaultWebOutput,
+    vscodeOutput: defaultVscodeOutput,
+  );
+
+  AppGrabConfig copyWith({
+    String? baseFolder,
+    String? destinationFolder,
+    String? windowsOutput,
+    String? apkOutput,
+    String? aabOutput,
+    String? webOutput,
+    String? vscodeOutput,
+  }) {
+    return AppGrabConfig(
+      baseFolder: baseFolder ?? this.baseFolder,
+      destinationFolder: destinationFolder ?? this.destinationFolder,
+      windowsOutput: windowsOutput ?? this.windowsOutput,
+      apkOutput: apkOutput ?? this.apkOutput,
+      aabOutput: aabOutput ?? this.aabOutput,
+      webOutput: webOutput ?? this.webOutput,
+      vscodeOutput: vscodeOutput ?? this.vscodeOutput,
+    );
+  }
+
+  Map<String, String> toPreferencesMap() {
+    return <String, String>{
+      'baseFolder': baseFolder,
+      'destinationFolder': destinationFolder,
+      'windowsOutput': windowsOutput,
+      'apkOutput': apkOutput,
+      'aabOutput': aabOutput,
+      'webOutput': webOutput,
+      'vscodeOutput': vscodeOutput,
+    };
+  }
+
+  factory AppGrabConfig.fromPreferencesMap(Map<String, String> values) {
+    String read(String key, String fallback) {
+      final value = values[key];
+      if (value == null || value.trim().isEmpty) {
+        return fallback;
+      }
+      return value;
+    }
+
+    return AppGrabConfig(
+      baseFolder: read('baseFolder', defaults.baseFolder),
+      destinationFolder: read('destinationFolder', defaults.destinationFolder),
+      windowsOutput: read('windowsOutput', defaultWindowsOutput),
+      apkOutput: read('apkOutput', defaultApkOutput),
+      aabOutput: read('aabOutput', defaultAabOutput),
+      webOutput: read('webOutput', defaultWebOutput),
+      vscodeOutput: read('vscodeOutput', defaultVscodeOutput),
+    );
+  }
+}
