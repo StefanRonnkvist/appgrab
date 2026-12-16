@@ -18,9 +18,3 @@ Future<List<String>> listProjectFolders(AppGrabConfig config) async {
 Future<String> pickDirectoryPath({required String initialDirectory}) async {
   throw UnsupportedError('Directory picker is not available on this platform.');
 }
-
-Future<List<String>> pickDirectoryPaths({
-  required String initialDirectory,
-}) async {
-  throw UnsupportedError('Directory picker is not available on this platform.');
-}

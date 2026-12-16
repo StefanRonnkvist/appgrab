@@ -3,20 +3,7 @@ import 'package:path/path.dart' as p;
 import '../app_grab_config.dart';
 import '../storage/directory_storage.dart';
 
-class ProcessResult {
-  const ProcessResult({required this.message, this.error = false});
-
-  final String message;
-  final bool error;
-
-  ProcessResult copyWith({String? message, bool? error}) {
-    return ProcessResult(
-      message: message ?? this.message,
-      error: error ?? this.error,
-    );
-  }
-}
-
+/// Copies configured release outputs into `<destination>/<project>`.
 class ProcessService {
   ProcessService(this.storage, this.onProgress);
 
@@ -30,43 +17,124 @@ class ProcessService {
   ];
 
   Future<String> createProjectFolders(AppGrabConfig config) async {
-    final projects = await _selectedProjectNames(config);
+    final projects = await _projectNames(config);
     if (projects.isEmpty) {
       return 'No selected folders to create.';
     }
-    var count = 0;
     for (final project in projects) {
-      final destination = p.join(config.destinationFolder, project);
-      await storage.createDirectory(destination);
-      count++;
-      onProgress('Created $destination');
+      await storage.createDirectory(p.join(config.destinationFolder, project));
     }
-    return 'Created $count project folder(s).';
+    return 'Created ${projects.length} project folder(s).';
   }
 
-  Future<String> copyStoreListing(
-    AppGrabConfig config,
-    List<String> selected,
-  ) async {
-    final projects = selected;
+  Future<String> copyWindows(AppGrabConfig config) {
+    return _copyFlattened(
+      config,
+      sourceRelative: config.windowsOutput,
+      fallbackRelative: AppGrabConfig.defaultWindowsOutput,
+      extensions: _windowsExtensions,
+      emptyMessage: 'No .exe or .msix files found.',
+      label: 'Windows',
+    );
+  }
+
+  Future<String> copyApk(AppGrabConfig config) {
+    return _copyFlattened(
+      config,
+      sourceRelative: config.apkOutput,
+      fallbackRelative: AppGrabConfig.defaultApkOutput,
+      extensions: const <String>['.apk'],
+      emptyMessage: 'No .apk files found.',
+      label: 'APK',
+    );
+  }
+
+  Future<String> copyAab(AppGrabConfig config) {
+    return _copyFlattened(
+      config,
+      sourceRelative: config.aabOutput,
+      fallbackRelative: AppGrabConfig.defaultAabOutput,
+      extensions: const <String>['.aab'],
+      emptyMessage: 'No .aab files found.',
+      label: 'AAB',
+    );
+  }
+
+  /// Copies build/web into `<destination>/<project>/web`, keeping structure.
+  Future<String> copyWeb(AppGrabConfig config) async {
+    final projects = await _projectNames(config);
+    if (projects.isEmpty) {
+      return 'No selected folders to process.';
+    }
+    final sourceRelative = normalizeRelativePath(
+      config.webOutput,
+      fallback: AppGrabConfig.defaultWebOutput,
+    );
+    var copied = 0;
+    for (final project in projects) {
+      final sourceDir = p.join(config.baseFolder, project, sourceRelative);
+      if (!await storage.exists(sourceDir)) {
+        continue;
+      }
+      copied += await _copyTree(
+        sourceDir: sourceDir,
+        targetDir: p.join(config.destinationFolder, project, 'web'),
+        accept: (_) => true,
+      );
+    }
+    if (copied == 0) {
+      return 'No web files found.';
+    }
+    return 'Copied $copied web file(s) to destination folder(s).';
+  }
+
+  /// Copies direct .ps1 files from scripts/tool and direct .json files from
+  /// store_listing.
+  Future<String> copyScriptsAndTool(AppGrabConfig config) async {
+    final projects = await _projectNames(config);
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
     var copied = 0;
     for (final project in projects) {
-      final source = p.join(config.baseFolder, project, 'store_listing');
-      final files = await storage.listFilesRecursive(source);
-      for (final relative in files) {
-        final target = p.join(
-          config.destinationFolder,
+      for (final folder in <String>['scripts', 'tool']) {
+        copied += await _copyDirectFiles(
+          config,
           project,
-          'store_listing',
-          relative,
+          folder,
+          folder,
+          const <String>['.ps1'],
         );
-        await storage.copyFile(p.join(source, relative), target);
-        copied++;
-        onProgress('Copied $relative');
       }
+      copied += await _copyDirectFiles(
+        config,
+        project,
+        'store_listing',
+        'store_listing',
+        const <String>['.json'],
+      );
+    }
+    if (copied == 0) {
+      return 'No .ps1 or .json files found in the scripts or tool folders.';
+    }
+    return 'Copied $copied script or tool file(s) to destination folder(s).';
+  }
+
+  /// Copies store_listing recursively, keeping structure.
+  Future<String> copyStoreListing(
+    AppGrabConfig config,
+    List<String> projects,
+  ) async {
+    if (projects.isEmpty) {
+      return 'No selected folders to process.';
+    }
+    var copied = 0;
+    for (final project in projects) {
+      copied += await _copyTree(
+        sourceDir: p.join(config.baseFolder, project, 'store_listing'),
+        targetDir: p.join(config.destinationFolder, project, 'store_listing'),
+        accept: (_) => true,
+      );
     }
     if (copied == 0) {
       return 'No store_listing files found in the selected folders.';
@@ -74,11 +142,11 @@ class ProcessService {
     return 'Copied $copied store listing file(s) to destination folder(s).';
   }
 
+  /// Copies .json files from the VS Code folder recursively.
   Future<String> copyJsonFiles(
     AppGrabConfig config,
-    List<String> selected,
+    List<String> projects,
   ) async {
-    final projects = selected;
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
@@ -88,22 +156,11 @@ class ProcessService {
     );
     var copied = 0;
     for (final project in projects) {
-      final source = p.join(config.baseFolder, project, relativeVscode);
-      final files = await storage.listFilesRecursive(source);
-      for (final relative in files) {
-        if (!hasExtension(relative, '.json')) {
-          continue;
-        }
-        final target = p.join(
-          config.destinationFolder,
-          project,
-          relativeVscode,
-          relative,
-        );
-        await storage.copyFile(p.join(source, relative), target);
-        copied++;
-        onProgress('Copied $relative');
-      }
+      copied += await _copyTree(
+        sourceDir: p.join(config.baseFolder, project, relativeVscode),
+        targetDir: p.join(config.destinationFolder, project, relativeVscode),
+        accept: (relative) => hasExtension(relative, '.json'),
+      );
     }
     if (copied == 0) {
       return 'No .json files found in .vscode folder.';
@@ -111,218 +168,41 @@ class ProcessService {
     return 'Copied $copied JSON file(s) from .vscode to destination folder(s).';
   }
 
-  Future<String> copyWindows(AppGrabConfig config) async {
-    final projects = await _selectedProjectNames(config);
-    if (projects.isEmpty) {
-      return 'No selected folders to process.';
-    }
-    final relativeOutput = normalizeRelativePath(
-      config.windowsOutput,
-      fallback: AppGrabConfig.defaultWindowsOutput,
-    );
-    var copied = 0;
-    for (final project in projects) {
-      final sourceRoot = p.join(config.baseFolder, project, relativeOutput);
-      final sourceDir = p.dirname(sourceRoot);
-      if (!await storage.exists(sourceDir)) {
-        continue;
-      }
-      final files = await storage.listFilesRecursive(sourceDir);
-      for (final relative in files) {
-        if (!_windowsExtensions.any((ext) => hasExtension(relative, ext))) {
-          continue;
-        }
-        final source = p.join(sourceDir, relative);
-        final target = p.join(
-          config.destinationFolder,
-          project,
-          p.basename(relative),
-        );
-        await storage.copyFile(source, target);
-        copied++;
-        onProgress('Copied ${p.basename(relative)}');
-      }
-    }
-    if (copied == 0) {
-      return 'No .exe or .msix files found.';
-    }
-    return 'Copied $copied Windows file(s) to destination folder(s).';
-  }
-
-  Future<String> copyApk(AppGrabConfig config) async {
-    final projects = await _selectedProjectNames(config);
-    if (projects.isEmpty) {
-      return 'No selected folders to process.';
-    }
-    final relativeOutput = normalizeRelativePath(
-      config.apkOutput,
-      fallback: AppGrabConfig.defaultApkOutput,
-    );
-    var copied = 0;
-    for (final project in projects) {
-      final sourcePath = p.join(config.baseFolder, project, relativeOutput);
-      final sourceDir = p.dirname(sourcePath);
-      if (!await storage.exists(sourceDir)) {
-        continue;
-      }
-      final files = await storage.listFilesRecursive(sourceDir);
-      for (final relative in files) {
-        if (!hasExtension(relative, '.apk')) {
-          continue;
-        }
-        final target = p.join(
-          config.destinationFolder,
-          project,
-          p.basename(relative),
-        );
-        await storage.copyFile(p.join(sourceDir, relative), target);
-        copied++;
-        onProgress('Copied ${p.basename(relative)}');
-      }
-    }
-    if (copied == 0) {
-      return 'No .apk files found.';
-    }
-    return 'Copied $copied APK file(s) to destination folder(s).';
-  }
-
-  Future<String> copyAab(AppGrabConfig config) async {
-    final projects = await _selectedProjectNames(config);
-    if (projects.isEmpty) {
-      return 'No selected folders to process.';
-    }
-    final relativeOutput = normalizeRelativePath(
-      config.aabOutput,
-      fallback: AppGrabConfig.defaultAabOutput,
-    );
-    var copied = 0;
-    for (final project in projects) {
-      final sourcePath = p.join(config.baseFolder, project, relativeOutput);
-      final sourceDir = p.dirname(sourcePath);
-      if (!await storage.exists(sourceDir)) {
-        continue;
-      }
-      final files = await storage.listFilesRecursive(sourceDir);
-      for (final relative in files) {
-        if (!hasExtension(relative, '.aab')) {
-          continue;
-        }
-        final target = p.join(
-          config.destinationFolder,
-          project,
-          p.basename(relative),
-        );
-        await storage.copyFile(p.join(sourceDir, relative), target);
-        copied++;
-        onProgress('Copied ${p.basename(relative)}');
-      }
-    }
-    if (copied == 0) {
-      return 'No .aab files found.';
-    }
-    return 'Copied $copied AAB file(s) to destination folder(s).';
-  }
-
-  Future<String> copyWeb(AppGrabConfig config) async {
-    final projects = await _selectedProjectNames(config);
-    if (projects.isEmpty) {
-      return 'No selected folders to process.';
-    }
-    final relativeOutput = normalizeRelativePath(
+  /// Scans the base folder for sibling `*-icons` / `*-incons` folders that
+  /// provide `android/play_store_512.png`, then copies the icon into the
+  /// matching project's web build and destination web folder.
+  Future<String> copyPlayStoreIconsToWeb(AppGrabConfig config) async {
+    final relativeWeb = normalizeRelativePath(
       config.webOutput,
       fallback: AppGrabConfig.defaultWebOutput,
     );
     var copied = 0;
-    for (final project in projects) {
-      final source = p.join(config.baseFolder, project, relativeOutput);
-      final files = await storage.listFilesRecursive(source);
-      for (final relative in files) {
-        final target = p.join(
-          config.destinationFolder,
-          project,
-          p.join('web', relative),
-        );
-        await storage.copyFile(p.join(source, relative), target);
-        copied++;
-        onProgress('Copied $relative');
+    for (final relative in await storage.listAllSubfolders(config.baseFolder)) {
+      final name = p.basename(relative);
+      if (!name.contains('-icons') && !name.contains('-incons')) {
+        continue;
       }
-    }
-    if (copied == 0) {
-      return 'No web files found.';
-    }
-    return 'Copied $copied web file(s) to destination folder(s).';
-  }
-
-  Future<String> copyScriptsAndTool(AppGrabConfig config) async {
-    final projects = await _selectedProjectNames(config);
-    if (projects.isEmpty) {
-      return 'No selected folders to process.';
-    }
-    var copied = 0;
-    for (final project in projects) {
-      for (final folder in <String>['scripts', 'tool']) {
-        final source = p.join(config.baseFolder, project, folder);
-        final files = await storage.listDirectFiles(source);
-        for (final name in files) {
-          if (!hasExtension(name, '.ps1') && !hasExtension(name, '.json')) {
-            continue;
-          }
-          final target = p.join(
-            config.destinationFolder,
-            project,
-            folder,
-            name,
-          );
-          await storage.copyFile(p.join(source, name), target);
-          copied++;
-          onProgress('Copied $name');
-        }
+      final iconPath = p.join(
+        config.baseFolder,
+        relative,
+        'android',
+        'play_store_512.png',
+      );
+      if (!await storage.exists(iconPath)) {
+        continue;
       }
-    }
-    if (copied == 0) {
-      return 'No .ps1 or .json files found in the scripts or tool folders.';
-    }
-    return 'Copied $copied script or tool file(s) to destination folder(s).';
-  }
-
-  Future<String> copyPlayStoreIconsToWeb(AppGrabConfig config) async {
-    final projects = await _selectedProjectNames(config);
-    if (projects.isEmpty) {
-      return 'No matching Play Store icons and web folders found.';
-    }
-    var copied = 0;
-    for (final project in projects) {
-      final iconCandidates = await _findIconCandidates(config.baseFolder);
-      for (final iconPath in iconCandidates) {
-        final sourceProject = _projectNameFromIconFolder(iconPath);
-        final webDir = p.join(
-          config.baseFolder,
-          sourceProject,
-          normalizeRelativePath(
-            config.webOutput,
-            fallback: AppGrabConfig.defaultWebOutput,
-          ),
-        );
-        if (!await storage.exists(webDir)) {
-          continue;
-        }
-        final files = await storage.listFilesRecursive(webDir);
-        for (final relative in files) {
-          if (!hasExtension(relative, '.png') &&
-              !hasExtension(relative, '.ico') &&
-              !hasExtension(relative, '.jpg')) {
-            continue;
-          }
-          final target = p.join(
-            config.destinationFolder,
-            project,
-            'web',
-            p.basename(relative),
-          );
-          await storage.copyFile(p.join(webDir, relative), target);
-          copied++;
-        }
+      final project = _projectNameFromIconFolder(name);
+      final webDir = p.join(config.baseFolder, project, relativeWeb);
+      if (!await storage.exists(webDir)) {
+        continue;
       }
+      await storage.copyFile(iconPath, p.join(webDir, 'play_store_512.png'));
+      await storage.copyFile(
+        iconPath,
+        p.join(config.destinationFolder, project, 'web', 'play_store_512.png'),
+      );
+      copied++;
+      onProgress('Copied play_store_512.png to $project');
     }
     if (copied == 0) {
       return 'No matching Play Store icons and web folders found.';
@@ -330,6 +210,7 @@ class ProcessService {
     return 'Copied $copied Play Store icon(s) to web folder(s).';
   }
 
+  /// Removes empty subfolders inside the destination (never the destination).
   Future<String> cleanFolders(AppGrabConfig config) async {
     if (!await storage.exists(config.destinationFolder)) {
       return 'Destination folder does not exist.';
@@ -337,23 +218,21 @@ class ProcessService {
     final subfolders = await storage.listAllSubfolders(
       config.destinationFolder,
     );
+    subfolders.sort((a, b) => _depth(b).compareTo(_depth(a)));
     var removed = 0;
-    for (final relative in _deepestFirst(subfolders)) {
+    for (final relative in subfolders) {
       final path = p.join(config.destinationFolder, relative);
       final files = await storage.listFilesRecursive(path);
-      final nestedFolders = await storage.listAllSubfolders(path);
-      if (files.isEmpty && nestedFolders.isEmpty) {
-        final marker = await _markerFile(path);
-        if (marker != null) {
-          final removedMarker = await storage.deleteFileIfEmpty(marker);
-          if (!removedMarker) {
-            continue;
-          }
-        }
-        await storage.deleteFileIfEmpty(path);
-        removed++;
-        onProgress('Removed $path');
+      if (files.isNotEmpty) {
+        continue;
       }
+      if (await storage.listAllSubfolders(path) case final nested
+          when nested.isNotEmpty) {
+        continue;
+      }
+      await storage.deleteEmptyFolder(path);
+      removed++;
+      onProgress('Removed $path');
     }
     if (removed == 0) {
       return 'No empty folders found to remove.';
@@ -361,40 +240,103 @@ class ProcessService {
     return 'Removed $removed empty folder(s).';
   }
 
-  Future<List<String>> _selectedProjectNames(AppGrabConfig config) async {
+  Future<String> _copyFlattened(
+    AppGrabConfig config, {
+    required String sourceRelative,
+    required String fallbackRelative,
+    required List<String> extensions,
+    required String emptyMessage,
+    required String label,
+  }) async {
+    final projects = await _projectNames(config);
+    if (projects.isEmpty) {
+      return 'No selected folders to process.';
+    }
+    final relative = normalizeRelativePath(
+      sourceRelative,
+      fallback: fallbackRelative,
+    );
+    final found = <(String, String, String)>[];
+    for (final project in projects) {
+      final sourceDir = p.dirname(p.join(config.baseFolder, project, relative));
+      if (!await storage.exists(sourceDir)) {
+        continue;
+      }
+      for (final file in await storage.listFilesRecursive(sourceDir)) {
+        if (extensions.any((ext) => hasExtension(file, ext))) {
+          found.add((project, sourceDir, file));
+        }
+      }
+    }
+    if (found.isEmpty) {
+      return emptyMessage;
+    }
+    for (final (project, sourceDir, file) in found) {
+      final name = p.basename(file);
+      await storage.copyFile(
+        p.join(sourceDir, file),
+        p.join(config.destinationFolder, project, name),
+      );
+      onProgress('Copied $name');
+    }
+    return 'Copied ${found.length} $label file(s) to destination folder(s).';
+  }
+
+  Future<int> _copyTree({
+    required String sourceDir,
+    required String targetDir,
+    required bool Function(String relative) accept,
+  }) async {
+    var copied = 0;
+    for (final relative in await storage.listFilesRecursive(sourceDir)) {
+      if (!accept(relative)) {
+        continue;
+      }
+      await storage.copyFile(
+        p.join(sourceDir, relative),
+        p.join(targetDir, relative),
+      );
+      copied++;
+      onProgress('Copied $relative');
+    }
+    return copied;
+  }
+
+  Future<int> _copyDirectFiles(
+    AppGrabConfig config,
+    String project,
+    String sourceFolder,
+    String targetFolder,
+    List<String> extensions,
+  ) async {
+    final source = p.join(config.baseFolder, project, sourceFolder);
+    var copied = 0;
+    for (final name in await storage.listDirectFiles(source)) {
+      if (!extensions.any((ext) => hasExtension(name, ext))) {
+        continue;
+      }
+      await storage.copyFile(
+        p.join(source, name),
+        p.join(config.destinationFolder, project, targetFolder, name),
+      );
+      copied++;
+      onProgress('Copied $name');
+    }
+    return copied;
+  }
+
+  Future<List<String>> _projectNames(AppGrabConfig config) async {
     return storage.listImmediateSubfolders(config.baseFolder);
   }
 
-  Future<List<String>> _findIconCandidates(String baseFolder) async {
-    final folders = await storage.listAllSubfolders(baseFolder);
-    final matches = <String>[];
-    for (final relative in folders) {
-      final name = p.basename(relative).toLowerCase();
-      if (name.contains('-icons') || name.contains('-incons')) {
-        matches.add(p.join(baseFolder, relative));
-      }
+  String _projectNameFromIconFolder(String name) {
+    final inconsIndex = name.indexOf('-incons');
+    final iconsIndex = name.indexOf('-icons');
+    final index = inconsIndex >= 0 ? inconsIndex : iconsIndex;
+    if (index <= 0) {
+      return name;
     }
-    return matches;
-  }
-
-  String _projectNameFromIconFolder(String iconFolder) {
-    final name = p.basename(iconFolder);
-    return name.replaceFirst(
-      RegExp(r'-(icons|incons)$', caseSensitive: false),
-      '',
-    );
-  }
-
-  List<String> _deepestFirst(List<String> folders) {
-    final sorted = List<String>.from(folders);
-    sorted.sort((a, b) {
-      final depth = _depth(b).compareTo(_depth(a));
-      if (depth != 0) {
-        return depth;
-      }
-      return b.toLowerCase().compareTo(a.toLowerCase());
-    });
-    return sorted;
+    return name.substring(0, index);
   }
 
   int _depth(String path) {
@@ -402,13 +344,5 @@ class ProcessService {
         .split(RegExp(r'[\\/]+'))
         .where((segment) => segment.isNotEmpty)
         .length;
-  }
-
-  Future<String?> _markerFile(String directory) async {
-    final files = await storage.listDirectFiles(directory);
-    for (final name in files) {
-      return p.join(directory, name);
-    }
-    return null;
   }
 }

@@ -1,5 +1,7 @@
 Collect release files from multiple Flutter projects into one destination, organized by project. Save your paths once and repeat collections whenever you have new builds.
 
+App Grab runs on Windows, macOS, Android, and iOS. The web version shows the same interface but browsers cannot read or write local folders.
+
 Collect:
 
 - Android APK and AAB files
@@ -13,6 +15,6 @@ Matching Play Store icons can be copied from sibling icon folders into a project
 
 Choose Automatic to create project folders, collect configured outputs, and remove empty destination folders. Missing files or a failed step do not prevent later steps from running. Use Manual to copy one output type or clean folders. Follow active source and destination paths and review step results in Process.
 
-Built-in Help explains setup and file handling. Contact sends support questions, and Responses fetches submissions for this app. Both support features need an internet connection; file collection works offline.
+On startup, App Grab posts its app name, package name, developer name, and build date to stefanronnkvist.com. Built-in Help explains setup and file handling. Contact sends support questions, and Responses fetches submissions for this app. Network features need an internet connection; file collection works offline.
 
 Build the outputs you need before collecting. App Grab copies files already available on a filesystem your device can access; it does not build projects, publish releases, upload files, or delete source artifacts. Existing destination files are replaced when paths match. Adding a matched icon to a source web build is the only project-folder write.

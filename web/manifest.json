@@ -1,11 +1,11 @@
 {
-    "name": "appgrab",
-    "short_name": "appgrab",
+    "name": "App Grab",
+    "short_name": "App Grab",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Collect Flutter release files, web builds, and store listings in one place.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

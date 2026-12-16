@@ -1,17 +1,130 @@
-# appgrab
+# App Grab
 
-A new Flutter project.
+A Flutter app that collects release files from multiple Flutter projects into one
+destination folder, organized by project. Available for Windows (EXE + MSIX),
+macOS, Android (APK + App Bundle), iOS, and Web.
 
-## Getting Started
+## What it does
 
-This project is a starting point for a Flutter application.
+- **Settings** persist a base folder, destination folder, and the
+  project-relative output paths for Windows, APK, AAB, web, and `.vscode`.
+- **Folders** lists the immediate subfolders of the base folder; select the
+  projects to collect.
+- **Automatic > Proceed** runs the full workflow:
+  1. Create `<destination>/<project>` folders
+  2. Windows `.exe`, `.msix`, `.dll` (flattened)
+  3. Android `.apk` (flattened)
+  4. Android `.aab` (flattened)
+  5. Web build contents → `<destination>/<project>/web` (structure kept)
+  6. Direct `.ps1` files from `scripts`/`tool` and direct `.json` from
+     `store_listing`
+  7. `store_listing` recursively (structure kept)
+  8. `.vscode` JSON files recursively (structure kept)
+  9. Play Store icon → web build (see below)
+  10. Remove empty subfolders in the destination
+- **Manual** runs any single step.
+- **Help** explains the workflow; **Information** shows the app version, the
+  Contact link, and the Responses fetch.
 
-A few resources to get you started if this is your first Flutter project:
+App Grab copies files that already exist. It does not build, publish, upload, or
+delete source artifacts.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Destination layout
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+| Source | Destination |
+|---|---|
+| `build/windows/x64/runner/Release/**/*.exe\|.msix\|.dll` | `<project>/*` (flattened) |
+| `build/app/outputs/apk/release/**/*.apk` | `<project>/*` (flattened) |
+| `build/app/outputs/bundle/release/**/*.aab` | `<project>/*` (flattened) |
+| `build/web/**` | `<project>/web/**` |
+| `scripts/*.ps1`, `tool/*.ps1` | `<project>/scripts|tool/*` |
+| `store_listing/*.json` | `<project>/store_listing/*` |
+| `store_listing/**` | `<project>/store_listing/**` |
+| `.vscode/**/*.json` | `<project>/.vscode/**` |
+
+APK and AAB settings are file paths; App Grab searches their parent folders.
+Copies replace same-path destination files, and flattened duplicate names
+overwrite one another.
+
+**Play Store icons:** a sibling folder whose name contains `-icons` (or legacy
+`-incons`) can provide `android/play_store_512.png`. The matching project must
+have `build/web`. The step scans the whole base folder regardless of selection
+and writes the icon into the source web build and the destination web folder.
+
+**Clean Folders** scans the whole destination and removes only empty
+subfolders; it never removes the destination itself.
+
+## Internet features (kept working)
+
+- **Startup report:** `unawaited(postAppData())` in `lib/main.dart` POSTs
+  `developer`, `appName`, `packageName`, and `buildDate` (form-urlencoded, 10 s
+  timeout, best-effort) to `https://stefanronnkvist.com/appdata.php`. Public
+  output: `https://stefanronnkvist.com/appdata.csv`. See
+  `assets/APPDATA_REPORTING.md`.
+- **Contact:** opens `https://stefanronnkvist.com/contact.php`.
+- **Responses:** fetches and parses `https://stefanronnkvist.com/submissions.csv`.
+
+## Project structure
+
+```
+lib/
+  main.dart                        UI + AppGrabController
+  app_grab_config.dart             Settings model + defaults
+  process/process_service.dart     All copy/clean/create operations
+  services/app_data_reporter.dart  Startup report POST
+  services/support_service.dart    Contact + Responses CSV
+  storage/
+    directory_storage.dart         DirectoryStorage interface + helpers
+    directory_storage_io.dart      dart:io implementation + folder picker
+    directory_storage_web.dart     Browser stub (no local file access)
+    directory_storage_stub.dart    Fallback stub
+    settings_store.dart            SharedPreferences persistence
+```
+
+## Build
+
+```powershell
+flutter pub get
+flutter analyze
+flutter test
+
+flutter build apk --release
+flutter build appbundle --release
+flutter build windows --release
+dart run msix:create                 # Windows MSIX installer
+flutter build web
+
+# On macOS with Xcode:
+flutter build macos --release
+flutter build ios --release
+```
+
+Android release builds are signed with the keystore configured in
+`android/key.properties` (`storeFile` uses forward slashes). Keep
+`key.properties` and the keystore out of version control.
+
+Build outputs:
+
+- `build\app\outputs\flutter-apk\app-release.apk`
+- `build\app\outputs\bundle\release\app-release.aab`
+- `build\windows\x64\runner\Release\`
+- `build\windows\x64\runner\Release\appgrab.msix`
+- `build\macos\Build\Products\Release\App Grab.app`
+- `build\ios\iphoneos\Runner.app`
+- `build\web\`
+
+## Platform notes
+
+- **Windows, macOS, iOS, Android** use local filesystem storage and the folder
+  picker.
+- **Web** runs the same UI but cannot read/write local folders; it shows a
+  notice in that environment.
+- macOS is sandboxed with user-selected read/write file access and network
+  client access (`macos/Runner/*.entitlements`).
+- iOS declares file sharing / in-place document access and network access
+  (`ios/Runner/Info.plist`).
+- iOS and macOS builds require Xcode and CocoaPods on macOS.
+
+## Version
+
+`0.1.52+53`

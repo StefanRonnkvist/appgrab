@@ -20,15 +20,9 @@ class _FakeStorage implements DirectoryStorage {
   @override
   Future<List<String>> listDirectFiles(String path) async => const <String>[];
   @override
-  Future<String> readText(String path) async => '';
-  @override
-  Future<void> writeText(String path, String contents) async {}
-  @override
   Future<void> copyFile(String sourcePath, String targetPath) async {}
   @override
-  Future<bool> deleteFileIfEmpty(String path) async => false;
-  @override
-  Future<void> deleteFile(String path) async {}
+  Future<void> deleteEmptyFolder(String path) async {}
   @override
   Future<void> createDirectory(String path) async {}
 }

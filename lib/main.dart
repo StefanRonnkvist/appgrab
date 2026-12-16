@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app_grab_config.dart';
+import 'services/app_data_reporter.dart';
 import 'process/process_service.dart';
 import 'services/support_service.dart';
 import 'storage/directory_storage.dart';
@@ -13,34 +17,8 @@ import 'storage/settings_store.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(postAppData());
   runApp(const AppGrabRoot());
-}
-
-class AppGrabApp extends StatelessWidget {
-  const AppGrabApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'App Grab',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0175C2),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0175C2),
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
-      home: const HomeShell(),
-    );
-  }
 }
 
 class HomeShell extends StatefulWidget {
@@ -155,16 +133,29 @@ class AppGrabController extends ChangeNotifier {
   bool _loadingSubmissions = false;
   bool get loadingSubmissions => _loadingSubmissions;
 
+  String _appVersion = '';
+  String get appVersion => _appVersion;
+
   Future<void> initialize() async {
     _loading = true;
     notifyListeners();
     try {
       _config = await _settingsStore.load();
       _fileSystemSupported = await platform.isFileSystemSupported();
+      _appVersion = await _readAppVersion();
       await reloadFolders();
     } finally {
       _loading = false;
       notifyListeners();
+    }
+  }
+
+  Future<String> _readAppVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return info.version;
+    } catch (_) {
+      return '';
     }
   }
 
@@ -191,8 +182,17 @@ class AppGrabController extends ChangeNotifier {
     _config = updated;
     await _settingsStore.save(updated);
     await reloadFolders();
-    _logs.add('Saved settings. Base: ${updated.baseFolder}');
+    _addLog('Saved settings. Base: ${updated.baseFolder}');
     _status = 'Settings saved.';
+    notifyListeners();
+  }
+
+  void _addLog(String message) {
+    final timestamp = DateTime.now().toIso8601String().substring(11, 19);
+    _logs.add('[$timestamp] $message');
+    if (_logs.length > 250) {
+      _logs.removeAt(0);
+    }
     notifyListeners();
   }
 
@@ -347,23 +347,13 @@ class AppGrabController extends ChangeNotifier {
           actions: <Widget>[
             TextButton(
               onPressed: () async {
-                final current = AppGrabConfig(
-                  baseFolder: controllers['baseFolder']!.text.trim(),
-                  destinationFolder:
-                      controllers['destinationFolder']!.text.trim(),
-                  windowsOutput: controllers['windowsOutput']!.text.trim(),
-                  apkOutput: controllers['apkOutput']!.text.trim(),
-                  aabOutput: controllers['aabOutput']!.text.trim(),
-                  webOutput: controllers['webOutput']!.text.trim(),
-                  vscodeOutput: controllers['vscodeOutput']!.text.trim(),
-                );
                 try {
                   final picked = await platform.pickDirectoryPath(
-                    initialDirectory: current.baseFolder,
+                    initialDirectory: controllers['baseFolder']!.text.trim(),
                   );
                   controllers['baseFolder']!.text = picked;
-                } catch (error) {
-                  setStatus(_formatError(error));
+                } catch (_) {
+                  // Picker canceled or unavailable on this platform.
                 }
               },
               child: const Text('Browse'),
@@ -445,40 +435,6 @@ class AppGrabController extends ChangeNotifier {
     }
   }
 
-  Future<void> pickFolder(String key, AppGrabConfig current) async {
-    try {
-      final path = await platform.pickDirectoryPath(
-        initialDirectory: current.baseFolder,
-      );
-      _addLog('Selected $key: $path');
-      notifyListeners();
-    } catch (error) {
-      _status = _formatError(error);
-      _addLog(_status);
-      notifyListeners();
-    }
-  }
-
-  Future<void> applyConfig(Map<String, String> values) async {
-    await saveConfig(AppGrabConfig.fromPreferencesMap(values));
-  }
-
-  void setStatus(String value) {
-    _status = value;
-    notifyListeners();
-  }
-
-
-
-  void _addLog(String message) {
-    final timestamp = DateTime.now().toIso8601String().substring(11, 19);
-    _logs.add('[$timestamp] $message');
-    if (_logs.length > 250) {
-      _logs.removeAt(0);
-    }
-    notifyListeners();
-  }
-
   String _formatError(Object error) {
     final text = error.toString();
     return text.startsWith('Exception: ') ? text.substring(11) : text;
@@ -518,7 +474,8 @@ class _AppPageState extends State<AppPage> {
             title: 'Limited on this platform',
             body:
                 'Web builds run in the browser and cannot read or write local '
-                'folders. Use the Windows or Android app for file collection.',
+                'folders. Use the Windows, macOS, Android, or iOS app for file '
+                'collection.',
           ),
         ],
         const SizedBox(height: 12),
@@ -945,22 +902,31 @@ class HelpPage extends StatelessWidget {
       children: const <Widget>[
         _InfoCard(
           icon: Icons.inventory_2_outlined,
-          title: 'Collect existing project files',
+          title: 'What App Grab does',
           body:
-              'App Grab copies release artifacts and support files into '
+              'App Grab copies existing release files into '
               '<destination>/<project>. It does not build, publish, upload, or '
               'delete source artifacts.',
+        ),
+        SizedBox(height: 12),
+        _InfoCard(
+          icon: Icons.devices_outlined,
+          title: 'Platforms',
+          body:
+              'Windows, macOS, Android, and iOS collect files from local '
+              'folders. The web app runs the same UI but browsers cannot '
+              'read/write local folders.',
         ),
         SizedBox(height: 12),
         _InfoCard(
           icon: Icons.tune,
           title: '1. Set paths and select projects',
           body:
-              'Open Settings to choose a base folder, destination, and '
-              'project-relative output paths. APK and AAB settings are file '
-              'paths; App Grab searches their parent folders. Settings persist '
-              'between sessions. Select projects from App > Folders; only '
-              'immediate subfolders of the base folder are listed.',
+              'Open Settings to set the base folder, destination folder, and '
+              'project-relative output paths. APK and AAB entries are file '
+              'paths; App Grab searches their parent folders. Settings are '
+              'saved between sessions. In App > Folders, select immediate '
+              'subfolders of the base folder.',
         ),
         SizedBox(height: 12),
         _InfoCard(
@@ -975,13 +941,11 @@ class HelpPage extends StatelessWidget {
           icon: Icons.play_circle_outline,
           title: '3. Run Automatic or Manual',
           body:
-              'In App > Process, choose Automatic > Proceed for the complete '
-              'workflow, or expand Manual to create project folders, copy one '
-              'output type, or clean empty destination folders. Automatic '
-              'copies Windows EXE/MSIX/DLL, APK, AAB, web builds, scripts and '
-              'tool files, store listings, and VS Code JSON; it also adds '
-              'matching icons to web builds and cleans empty folders. A '
-              'missing output or failed step does not stop later steps.',
+              'Automatic > Proceed runs the full workflow: project folders, '
+              'Windows EXE/MSIX/DLL, APK, AAB, web, scripts/tool .ps1 files, '
+              'store_listing files, VS Code JSON, matching Play Store icons, '
+              'and empty-folder cleanup. A missing output or failed step does '
+              'not stop later steps. Manual runs any one step.',
         ),
         SizedBox(height: 12),
         _InfoCard(
@@ -989,44 +953,42 @@ class HelpPage extends StatelessWidget {
           title: 'Destination layout',
           body:
               'Windows, APK, and AAB files are flattened into each project '
-              'folder. Web builds and store_listing folders keep their '
-              'structure. Direct .ps1/.json files from scripts and tool '
-              'retain those folder names; nested files are skipped. VS Code '
-              'JSON keeps its folder structure under .vscode.',
+              'folder. Web, store_listing, and .vscode keep their structure. '
+              'Direct .ps1 files from scripts and tool are copied; nested files '
+              'are skipped.',
         ),
         SizedBox(height: 12),
         _InfoCard(
           icon: Icons.image_outlined,
           title: 'Play Store icons',
           body:
-              'A sibling folder containing -icons or legacy -incons in its '
-              'name can provide android/play_store_512.png. The matching '
-              'project must have build/web. This action scans the whole base '
-              'folder, ignores project selection, and writes the icon into the '
-              'source web build before it is copied. It does not add icons to '
-              'store listings.',
+              'A sibling folder whose name contains -icons or -incons can '
+              'provide android/play_store_512.png. Its matching project must '
+              'have build/web. This step scans the whole base folder regardless '
+              'of selection and copies the icon into the source web build and '
+              'destination web folder.',
         ),
         SizedBox(height: 12),
         _InfoCard(
           icon: Icons.security_outlined,
           title: 'File safety and progress',
           body:
-              'Copies replace same-path destination files. Flattened files '
-              'with duplicate names overwrite one another. Source files are '
-              'not deleted; adding a matched icon to build/web is the only '
-              'source project write. Copy paths and results appear in Process. '
-              'Clean Folders scans the entire destination and removes only '
-              'empty subfolders; it never removes the destination itself.',
+              'Copies replace same-path destination files, and flattened files '
+              'with duplicate names overwrite one another. Source files are not '
+              'deleted; writing an icon into build/web is the only source change. '
+              'Results and paths appear in Process. Clean Folders scans the '
+              'whole destination and removes only empty subfolders.',
         ),
         SizedBox(height: 12),
         _InfoCard(
           icon: Icons.cloud_outlined,
-          title: 'Online support',
+          title: 'Internet features',
           body:
-              'Information > Contact sends support questions; Information > '
-              'Responses fetches submissions associated with this app package. '
-              'Both need an internet connection. File collection works '
-              'offline.',
+              'At startup the app posts its app name, package name, developer '
+              'name, and build date to stefanronnkvist.com. Information > '
+              'Contact opens the support form, and Information > Responses '
+              'fetches this app package submissions from stefanronnkvist.com. '
+              'File collection works offline.',
         ),
       ],
     );
@@ -1042,13 +1004,14 @@ class InformationPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.info_outline),
-            title: Text('About'),
+            leading: const Icon(Icons.info_outline),
+            title: const Text('About'),
             subtitle: Text(
               'App Grab collects Flutter release files into organized project '
-              'folders. Version 0.1.50.',
+              'folders.'
+              '${controller.appVersion.isEmpty ? '' : ' Version ${controller.appVersion}.'}',
             ),
           ),
         ),
