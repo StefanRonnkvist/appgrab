@@ -102,7 +102,7 @@ flutter test
 flutter build apk --release
 flutter build appbundle --release
 flutter build windows --release
-dart run msix:create                 # Windows MSIX installer
+dart run msix:create --install-certificate false   # Windows MSIX installer (non-interactive)
 flutter build web
 
 # On macOS with Xcode:
