@@ -97,3 +97,35 @@ class AppGrabConfig {
     );
   }
 }
+
+/// Returns the filter terms from [filter], or an empty list when unset.
+List<String> projectFilterTerms(String filter) {
+  final normalized = filter.trim().toLowerCase();
+  if (normalized.isEmpty) {
+    return const <String>[];
+  }
+  return normalized
+      .split(RegExp(r'[\s,]+'))
+      .where((term) => term.isNotEmpty)
+      .toList(growable: false);
+}
+
+/// True when [folderName] matches [filter] (empty filter matches everything).
+bool matchesProjectFilter(String folderName, String filter) {
+  final terms = projectFilterTerms(filter);
+  if (terms.isEmpty) {
+    return true;
+  }
+  final name = folderName.toLowerCase();
+  return terms.any(name.contains);
+}
+
+/// Filters project folder names by [filter], preserving their order.
+List<String> applyProjectFilter(List<String> folders, String filter) {
+  if (projectFilterTerms(filter).isEmpty) {
+    return folders;
+  }
+  return folders
+      .where((folder) => matchesProjectFilter(folder, filter))
+      .toList(growable: false);
+}

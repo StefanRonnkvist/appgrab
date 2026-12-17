@@ -363,24 +363,7 @@ class ProcessService {
 
   Future<List<String>> _projectNames(AppGrabConfig config) async {
     final folders = await storage.listImmediateSubfolders(config.baseFolder);
-    final filter = config.projectFilter.trim().toLowerCase();
-    if (filter.isEmpty) {
-      return folders;
-    }
-    final terms = filter
-        .split(RegExp(r'[\s,]+'))
-        .where((term) => term.isNotEmpty)
-        .toList(growable: false);
-    if (terms.isEmpty) {
-      return folders;
-    }
-    return folders
-        .where(
-          (folder) => terms.any(
-            (term) => folder.toLowerCase().contains(term),
-          ),
-        )
-        .toList(growable: false);
+    return applyProjectFilter(folders, config.projectFilter);
   }
 
   bool _isIconFolder(String name) {

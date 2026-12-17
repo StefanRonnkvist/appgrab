@@ -4,18 +4,20 @@ App Grab runs on Windows, macOS, Android, and iOS. The web version shows the sam
 
 Collect:
 
-- Android APK and AAB files
-- Windows EXE, MSIX, and DLL files
+- Android APK and AAB files (flattened into each project folder)
+- Windows EXE, MSIX, and DLL files (flattened into each project folder)
 - Complete Flutter web builds with their folder structure preserved
 - Store listing folders and their nested files
-- Top-level PowerShell and JSON files from scripts and tool
+- Direct PowerShell (.ps1) files from each project's scripts and tool folders
 - VS Code JSON files with their folder structure preserved
 
-Matching Play Store icons can be copied from sibling icon folders into a project's web build before collection.
+Set paths once in Settings: Base Folder, Destination Folder, and the project-relative output paths for Windows, APK, AAB, web, and VS Code. Base and Destination have a Browse button. Settings are saved between sessions.
 
-Set an optional Project Filter in Settings to list and collect only project folders whose names contain the given terms (space or comma separated).
+Matching Play Store icons can be copied from sibling icon folders (names containing -icons or -incons) into a project's web build before collection. The icon is written to the source web build and the destination web folder.
 
-Choose Automatic to create project folders, collect configured outputs, and remove empty destination folders. Missing files or a failed step do not prevent later steps from running. Use Manual to copy one output type or clean folders. Follow active source and destination paths and review step results in Process.
+Set an optional Project Filter in Settings to list and collect only project folders whose names contain the given terms (space or comma separated). Leave it empty to include every folder.
+
+The App tab shows the active paths, the project folders found in the Base Folder (with Select All and Clear), and the Process log. Choose Automatic > Proceed to create project folders, collect configured outputs, copy icons, and remove empty destination folders. Missing files or a failed step do not prevent later steps from running. Use Manual to copy one output type or clean folders. Results and step details appear in Process.
 
 On startup, App Grab posts its app name, package name, developer name, and build date to stefanronnkvist.com. Built-in Help explains setup and file handling. Contact sends support questions, and Responses fetches submissions for this app. Network features need an internet connection; file collection works offline.
 

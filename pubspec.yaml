@@ -1,9 +1,10 @@
 name: appgrab
-description: "Collect Flutter release files, web builds, and store listings into organized project folders."
+description: "Collect Flutter release files (Windows EXE/MSIX, APK, AAB, web, store listings, scripts) from many projects into one destination folder."
 publish_to: 'none'
 
 # Version name + build number. The MSIX version is msix_version below.
-version: 0.1.55+56
+# Keep msix_version in step with the version name (x.y.z -> x.y.z.0).
+version: 0.1.56+57
 
 environment:
   sdk: ^3.14.3
@@ -30,12 +31,15 @@ flutter:
   assets:
     - assets/play_store_512.png
 
+# Windows MSIX packaging (dart run msix:create).
+# identity_name must match the Android applicationId and the Apple bundle id.
+# publisher must match the Partner Center identity when using --store.
 msix_config:
   display_name: App Grab
   identity_name: com.stefanronnkvist.free.appgrab
   publisher: CN=Msix Testing, O=Msix Testing Corporation, S=Some-State, C=US
   publisher_display_name: Stefan Ronnkvist
-  msix_version: 0.1.55.0
+  msix_version: 0.1.56.0
   logo_path: assets/play_store_512.png
-  description: Collect and organize Flutter release files in one destination.
+  description: Collect Windows, Android, and web release files from Flutter projects into one destination folder.
   languages: en-us

@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:appgrab/main.dart';
 import 'package:appgrab/storage/directory_storage.dart';
-import 'package:appgrab/storage/settings_store.dart';
 
 class _FakeStorage implements DirectoryStorage {
   _FakeStorage([this.folders = const <String>[]]);

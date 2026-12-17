@@ -38,4 +38,17 @@ void main() {
     expect(restored.apkOutput, AppGrabConfig.defaultApkOutput);
     expect(restored.aabOutput, AppGrabConfig.defaultAabOutput);
   });
+
+  test('project filter matches names case-insensitively by any term', () {
+    expect(projectFilterTerms('  '), isEmpty);
+    expect(projectFilterTerms('MyApp, other'), <String>['myapp', 'other']);
+    expect(matchesProjectFilter('appgrab', ''), isTrue);
+    expect(matchesProjectFilter('appgrab', 'app'), isTrue);
+    expect(matchesProjectFilter('AppGrab', 'APP'), isTrue);
+    expect(matchesProjectFilter('other', 'app, xyz'), isFalse);
+    expect(
+      applyProjectFilter(<String>['appgrab', 'other', 'myapp'], 'app'),
+      <String>['appgrab', 'myapp'],
+    );
+  });
 }

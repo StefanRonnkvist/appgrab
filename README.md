@@ -10,8 +10,10 @@ macOS, Android (APK + App Bundle), iOS, and Web.
   project-relative output paths for Windows, APK, AAB, web, and `.vscode`, and
   an optional **Project Filter** (space/comma separated names). When set, only
   project folders whose names contain one of the terms are listed and collected.
-- **Folders** lists the immediate subfolders of the base folder (filtered when
-  a Project Filter is set); select the projects to collect.
+  Base Folder and Destination Folder have a **Browse** button.
+- **Folders** (a card on the App tab) lists the immediate subfolders of the
+  base folder (filtered when a Project Filter is set); select the projects to
+  collect.
 - **Automatic > Proceed** runs the full workflow:
   1. Create `<destination>/<project>` folders
   2. Windows `.exe`, `.msix`, `.dll` (flattened)
@@ -19,14 +21,15 @@ macOS, Android (APK + App Bundle), iOS, and Web.
   4. Android `.aab` (flattened)
   5. Web build contents → `<destination>/<project>/web` (structure kept)
   6. Direct `.ps1` files from `scripts`/`tool` and direct `.json` from
-     `store_listing`
+     `store_listing` (nested files are skipped)
   7. `store_listing` recursively (structure kept)
   8. `.vscode` JSON files recursively (structure kept)
   9. Play Store icon → web build (see below)
   10. Remove empty subfolders in the destination
 - **Manual** runs any single step.
 - **Help** explains the workflow; **Information** shows the app version, the
-  Contact link, and the Responses fetch.
+  Contact link, and the Responses fetch. Results and progress are shown in the
+  **Process** card on the App tab.
 
 App Grab copies files that already exist. It does not build, publish, upload, or
 delete source artifacts.
@@ -73,9 +76,19 @@ subfolders; it never removes the destination itself.
 
 ```
 lib/
-  main.dart                        UI + AppGrabController
-  app_grab_config.dart             Settings model + defaults
-  process/process_service.dart     All copy/clean/create operations
+  main.dart                        Entry point (startup report + runApp) and re-exports
+  app_grab_app.dart                Root widget, theme, HomeShell (App/Help/Information tabs)
+  app_grab_config.dart             Settings model, defaults, Project Filter helpers
+  controllers/
+    app_grab_controller.dart       App state, automatic/manual workflow, settings actions
+  pages/
+    app_page.dart                  App tab: path summary, folders, automatic/manual, log
+    help_page.dart                 Help tab
+    information_page.dart          Information tab: About, Contact, Responses
+  widgets/
+    info_cards.dart                InfoCard, BannerCard, KeyValueRow
+    settings_dialog.dart           Settings dialog (with Browse for base/destination)
+  process/process_service.dart    All copy/clean/create operations
   services/app_data_reporter.dart  Startup report POST
   services/support_service.dart    Contact + Responses CSV
   storage/
@@ -86,11 +99,14 @@ lib/
     settings_store.dart            SharedPreferences persistence
 test/
   app_data_reporter_test.dart      Startup report payload + failure handling
-  config_test.dart                 Settings persistence
+  config_test.dart                 Settings persistence + Project Filter helpers
   process_service_test.dart        ProcessService with in-memory storage
   io_process_integration_test.dart ProcessService on real temp folders
-  widget_test.dart                 Main screen smoke test
+  widget_test.dart                 Main screen + filter smoke tests
 ```
+
+`lib/main.dart` re-exports the public widgets and controller so tests and other
+files can keep importing `package:appgrab/main.dart`.
 
 ## Build
 
