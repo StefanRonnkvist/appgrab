@@ -3,7 +3,7 @@ description: "Collect Flutter release files, web builds, and store listings into
 publish_to: 'none'
 
 # Version name + build number. The MSIX version is msix_version below.
-version: 0.1.53+54
+version: 0.1.54+55
 
 environment:
   sdk: ^3.14.3
@@ -34,7 +34,7 @@ msix_config:
   display_name: App Grab
   identity_name: com.stefanronnkvist.free.appgrab
   publisher: CN=Msix Testing, O=Msix Testing Corporation, S=Some-State, C=US
-  msix_version: 0.1.53.0
+  msix_version: 0.1.54.0
   logo_path: assets/play_store_512.png
   description: Collect and organize Flutter release files in one destination.
   languages: en-us
