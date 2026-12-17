@@ -114,6 +114,28 @@ class AppGrabController extends ChangeNotifier {
   List<String> _folders = const <String>[];
   List<String> get folders => _folders;
 
+  /// The project folders matching [config.projectFilter].
+  List<String> get visibleFolders {
+    final filter = _config.projectFilter.trim().toLowerCase();
+    if (filter.isEmpty) {
+      return _folders;
+    }
+    final terms = filter
+        .split(RegExp(r'[\s,]+'))
+        .where((term) => term.isNotEmpty)
+        .toList(growable: false);
+    if (terms.isEmpty) {
+      return _folders;
+    }
+    return _folders
+        .where(
+          (folder) => terms.any(
+            (term) => folder.toLowerCase().contains(term),
+          ),
+        )
+        .toList(growable: false);
+  }
+
   Set<String> _selectedFolders = <String>{};
   Set<String> get selectedFolders => _selectedFolders;
 
@@ -167,7 +189,7 @@ class AppGrabController extends ChangeNotifier {
       return;
     }
     try {
-      _folders = await platform.listProjectFolders(_config);
+      _folders = await _storage.listImmediateSubfolders(_config.baseFolder);
       _selectedFolders = _selectedFolders.where(_folders.contains).toSet();
       _supportError = '';
     } catch (error) {
@@ -206,7 +228,7 @@ class AppGrabController extends ChangeNotifier {
   }
 
   void selectAll() {
-    _selectedFolders = _folders.toSet();
+    _selectedFolders = visibleFolders.toSet();
     notifyListeners();
   }
 
@@ -275,7 +297,9 @@ class AppGrabController extends ChangeNotifier {
   }
 
   List<String> _orderedSelection() {
-    return _folders.where(_selectedFolders.contains).toList(growable: false);
+    return visibleFolders
+        .where(_selectedFolders.contains)
+        .toList(growable: false);
   }
 
   Future<void> editSettings(BuildContext context) async {
@@ -290,6 +314,7 @@ class AppGrabController extends ChangeNotifier {
       'aabOutput': TextEditingController(text: _config.aabOutput),
       'webOutput': TextEditingController(text: _config.webOutput),
       'vscodeOutput': TextEditingController(text: _config.vscodeOutput),
+      'projectFilter': TextEditingController(text: _config.projectFilter),
     };
     final result = await showDialog<AppGrabConfig>(
       context: context,
@@ -339,6 +364,12 @@ class AppGrabController extends ChangeNotifier {
                       'VS Code Output',
                       hint: AppGrabConfig.defaultVscodeOutput,
                     ),
+                    _settingsField(
+                      controllers['projectFilter']!,
+                      'Project Filter (optional)',
+                      hint: 'Space or comma separated names to include, '
+                          'e.g. myapp other',
+                    ),
                   ],
                 ),
               ),
@@ -375,6 +406,7 @@ class AppGrabController extends ChangeNotifier {
                       aabOutput: controllers['aabOutput']!.text.trim(),
                       webOutput: controllers['webOutput']!.text.trim(),
                       vscodeOutput: controllers['vscodeOutput']!.text.trim(),
+                      projectFilter: controllers['projectFilter']!.text.trim(),
                     ),
                   );
                 }
@@ -560,7 +592,12 @@ class _ConfigSummary extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
+            if (config.projectFilter.trim().isNotEmpty) ...<Widget>[
+              _KeyValue(label: 'Project Filter', value: config.projectFilter),
+              const SizedBox(height: 4),
+            ],
+            const SizedBox(height: 4),
             _KeyValue(label: 'Base Folder', value: config.baseFolder),
             _KeyValue(
               label: 'Destination Folder',
@@ -614,7 +651,7 @@ class _FoldersCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final folders = controller.folders;
+    final folders = controller.visibleFolders;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -639,12 +676,20 @@ class _FoldersCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Only immediate subfolders of the base folder are listed.',
+              controller.config.projectFilter.trim().isEmpty
+                  ? 'Only immediate subfolders of the base folder are listed.'
+                  : 'Filtered by "${controller.config.projectFilter.trim()}" '
+                        '(${folders.length} of ${controller.folders.length} '
+                        'folders). Edit the Project Filter in Settings.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
             if (folders.isEmpty)
-              const Text('No folders found in the base folder.')
+              Text(
+                controller.folders.isEmpty
+                    ? 'No folders found in the base folder.'
+                    : 'No folders match the Project Filter.',
+              )
             else
               ...folders.map(
                 (folder) => CheckboxListTile(
@@ -925,7 +970,9 @@ class HelpPage extends StatelessWidget {
               'Open Settings to set the base folder, destination folder, and '
               'project-relative output paths. APK and AAB entries are file '
               'paths; App Grab searches their parent folders. Settings are '
-              'saved between sessions. In App > Folders, select immediate '
+              'saved between sessions. Optional: set a Project Filter (space or '
+              'comma separated names) to limit the Folders list and collection '
+              'to matching project folders. In App > Folders, select immediate '
               'subfolders of the base folder.',
         ),
         SizedBox(height: 12),
@@ -962,10 +1009,11 @@ class HelpPage extends StatelessWidget {
           icon: Icons.image_outlined,
           title: 'Play Store icons',
           body:
-              'A sibling folder whose name contains -icons or -incons can '
-              'provide android/play_store_512.png. Its matching project must '
-              'have build/web. This step scans the whole base folder regardless '
-              'of selection and copies the icon into the source web build and '
+              'A sibling folder whose name contains -icons or -incons (immediate '
+              'subfolders of the base folder only) can provide '
+              'android/play_store_512.png. Its matching project must have '
+              'build/web. This step scans the whole base folder regardless of '
+              'selection and copies the icon into the source web build and '
               'destination web folder.',
         ),
         SizedBox(height: 12),

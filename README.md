@@ -6,10 +6,12 @@ macOS, Android (APK + App Bundle), iOS, and Web.
 
 ## What it does
 
-- **Settings** persist a base folder, destination folder, and the
-  project-relative output paths for Windows, APK, AAB, web, and `.vscode`.
-- **Folders** lists the immediate subfolders of the base folder; select the
-  projects to collect.
+- **Settings** persist a base folder, destination folder, the
+  project-relative output paths for Windows, APK, AAB, web, and `.vscode`, and
+  an optional **Project Filter** (space/comma separated names). When set, only
+  project folders whose names contain one of the terms are listed and collected.
+- **Folders** lists the immediate subfolders of the base folder (filtered when
+  a Project Filter is set); select the projects to collect.
 - **Automatic > Proceed** runs the full workflow:
   1. Create `<destination>/<project>` folders
   2. Windows `.exe`, `.msix`, `.dll` (flattened)
@@ -43,13 +45,16 @@ delete source artifacts.
 | `.vscode/**/*.json` | `<project>/.vscode/**` |
 
 APK and AAB settings are file paths; App Grab searches their parent folders.
-Copies replace same-path destination files, and flattened duplicate names
-overwrite one another.
+The Windows output may be given as the `Release` folder itself or as a file
+path inside it; the folder is searched recursively either way. Copies replace
+same-path destination files, and flattened duplicate names overwrite one
+another.
 
 **Play Store icons:** a sibling folder whose name contains `-icons` (or legacy
-`-incons`) can provide `android/play_store_512.png`. The matching project must
-have `build/web`. The step scans the whole base folder regardless of selection
-and writes the icon into the source web build and the destination web folder.
+`-incons`) can provide `android/play_store_512.png`. Only immediate subfolders
+of the base folder are considered. The matching project must have
+`build/web`. The step scans the whole base folder regardless of selection and
+writes the icon into the source web build and the destination web folder.
 
 **Clean Folders** scans the whole destination and removes only empty
 subfolders; it never removes the destination itself.
@@ -79,6 +84,12 @@ lib/
     directory_storage_web.dart     Browser stub (no local file access)
     directory_storage_stub.dart    Fallback stub
     settings_store.dart            SharedPreferences persistence
+test/
+  app_data_reporter_test.dart      Startup report payload + failure handling
+  config_test.dart                 Settings persistence
+  process_service_test.dart        ProcessService with in-memory storage
+  io_process_integration_test.dart ProcessService on real temp folders
+  widget_test.dart                 Main screen smoke test
 ```
 
 ## Build

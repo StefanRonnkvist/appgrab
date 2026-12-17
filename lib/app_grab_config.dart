@@ -7,6 +7,7 @@ class AppGrabConfig {
     required this.aabOutput,
     required this.webOutput,
     required this.vscodeOutput,
+    this.projectFilter = '',
   });
 
   final String baseFolder;
@@ -16,6 +17,10 @@ class AppGrabConfig {
   final String aabOutput;
   final String webOutput;
   final String vscodeOutput;
+
+  /// Optional space/comma separated filter applied to project folder names
+  /// when collecting files. Empty means all folders are included.
+  final String projectFilter;
 
   static const String defaultWindowsOutput =
       r'\build\windows\x64\runner\Release';
@@ -44,6 +49,7 @@ class AppGrabConfig {
     String? aabOutput,
     String? webOutput,
     String? vscodeOutput,
+    String? projectFilter,
   }) {
     return AppGrabConfig(
       baseFolder: baseFolder ?? this.baseFolder,
@@ -53,6 +59,7 @@ class AppGrabConfig {
       aabOutput: aabOutput ?? this.aabOutput,
       webOutput: webOutput ?? this.webOutput,
       vscodeOutput: vscodeOutput ?? this.vscodeOutput,
+      projectFilter: projectFilter ?? this.projectFilter,
     );
   }
 
@@ -65,6 +72,7 @@ class AppGrabConfig {
       'aabOutput': aabOutput,
       'webOutput': webOutput,
       'vscodeOutput': vscodeOutput,
+      'projectFilter': projectFilter,
     };
   }
 
@@ -85,6 +93,7 @@ class AppGrabConfig {
       aabOutput: read('aabOutput', defaultAabOutput),
       webOutput: read('webOutput', defaultWebOutput),
       vscodeOutput: read('vscodeOutput', defaultVscodeOutput),
+      projectFilter: values['projectFilter']?.trim() ?? '',
     );
   }
 }

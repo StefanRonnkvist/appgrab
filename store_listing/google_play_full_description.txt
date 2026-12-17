@@ -13,6 +13,8 @@ Collect:
 
 Matching Play Store icons can be copied from sibling icon folders into a project's web build before collection.
 
+Set an optional Project Filter in Settings to list and collect only project folders whose names contain the given terms (space or comma separated).
+
 Choose Automatic to create project folders, collect configured outputs, and remove empty destination folders. Missing files or a failed step do not prevent later steps from running. Use Manual to copy one output type or clean folders. Follow active source and destination paths and review step results in Process.
 
 On startup, App Grab posts its app name, package name, developer name, and build date to stefanronnkvist.com. Built-in Help explains setup and file handling. Contact sends support questions, and Responses fetches submissions for this app. Network features need an internet connection; file collection works offline.

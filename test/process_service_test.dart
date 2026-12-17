@@ -153,4 +153,57 @@ void main() {
     expect(storage.hasFolder('dest/withfile'), isTrue);
     expect(storage.hasFolder('dest'), isTrue);
   });
+
+  test('copyWindows reads the Release folder even when it holds no subfolders',
+      () async {
+    final storage = _MemoryStorage();
+    storage.addFolder('base');
+    storage.addFile(
+      'base/demo/build/windows/x64/runner/Release/demo.exe',
+      'exe',
+    );
+    storage.addFile(
+      'base/demo/build/windows/x64/runner/Release/data/plugin.dll',
+      'dll',
+    );
+    storage.addFile(
+      'base/demo/build/windows/x64/runner/Release/demo.msix',
+      'msix',
+    );
+    final service = ProcessService(storage, (_) {});
+
+    final result = await service.copyWindows(config);
+
+    expect(result, 'Copied 3 Windows file(s) to destination folder(s).');
+    expect(storage.hasFile('dest/demo/demo.exe'), isTrue);
+    expect(storage.hasFile('dest/demo/plugin.dll'), isTrue);
+    expect(storage.hasFile('dest/demo/demo.msix'), isTrue);
+  });
+
+  test('projectFilter limits collection to matching project folders', () async {
+    final storage = _MemoryStorage();
+    storage.addFile('base/alpha/build/app/outputs/apk/release/app.apk', 'a');
+    storage.addFile('base/beta/build/app/outputs/apk/release/app.apk', 'b');
+    final service = ProcessService(storage, (_) {});
+
+    final result = await service.copyApk(config.copyWith(projectFilter: 'alp'));
+
+    expect(result, 'Copied 1 APK file(s) to destination folder(s).');
+    expect(storage.hasFile('dest/alpha/app.apk'), isTrue);
+    expect(storage.hasFile('dest/beta/app.apk'), isFalse);
+  });
+
+  test('projectFilter accepts space and comma separated terms', () async {
+    final storage = _MemoryStorage();
+    storage.addFile('base/alpha/build/app/outputs/apk/release/app.apk', 'a');
+    storage.addFile('base/beta/build/app/outputs/apk/release/app.apk', 'b');
+    storage.addFile('base/gamma/build/app/outputs/apk/release/app.apk', 'g');
+    final service = ProcessService(storage, (_) {});
+
+    await service.copyApk(config.copyWith(projectFilter: 'alpha, gamma'));
+
+    expect(storage.hasFile('dest/alpha/app.apk'), isTrue);
+    expect(storage.hasFile('dest/gamma/app.apk'), isTrue);
+    expect(storage.hasFile('dest/beta/app.apk'), isFalse);
+  });
 }

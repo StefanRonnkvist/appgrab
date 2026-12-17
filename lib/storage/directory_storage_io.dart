@@ -9,7 +9,10 @@ import 'directory_storage.dart';
 class IoDirectoryStorage implements DirectoryStorage {
   @override
   Future<bool> exists(String path) async {
-    return Directory(path).exists();
+    if (await Directory(path).exists()) {
+      return true;
+    }
+    return File(path).exists();
   }
 
   @override
@@ -36,6 +39,7 @@ class IoDirectoryStorage implements DirectoryStorage {
     }
     final result = <String>[];
     await _collectSubfolders(dir, path, result);
+    result.sort(_compareNames);
     return result;
   }
 
@@ -88,6 +92,7 @@ class IoDirectoryStorage implements DirectoryStorage {
   Future<void> copyFile(String sourcePath, String targetPath) async {
     final target = File(targetPath);
     await target.parent.create(recursive: true);
+    // Overwrite an existing destination file instead of failing.
     await File(sourcePath).copy(targetPath);
   }
 

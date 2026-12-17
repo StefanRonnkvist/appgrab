@@ -178,8 +178,13 @@ class ProcessService {
     );
     var copied = 0;
     for (final relative in await storage.listAllSubfolders(config.baseFolder)) {
+      // Only immediate subfolders of the base folder can be icon folders; the
+      // deeper `android` folder inside one does not qualify.
+      if (relative.contains(RegExp(r'[\\/]'))) {
+        continue;
+      }
       final name = p.basename(relative);
-      if (!name.contains('-icons') && !name.contains('-incons')) {
+      if (!_isIconFolder(name)) {
         continue;
       }
       final iconPath = p.join(
@@ -258,8 +263,10 @@ class ProcessService {
     );
     final found = <(String, String, String)>[];
     for (final project in projects) {
-      final sourceDir = p.dirname(p.join(config.baseFolder, project, relative));
-      if (!await storage.exists(sourceDir)) {
+      final sourceDir = await _resolveSourceFolder(
+        p.join(config.baseFolder, project, relative),
+      );
+      if (sourceDir == null) {
         continue;
       }
       for (final file in await storage.listFilesRecursive(sourceDir)) {
@@ -280,6 +287,35 @@ class ProcessService {
       onProgress('Copied $name');
     }
     return 'Copied ${found.length} $label file(s) to destination folder(s).';
+  }
+
+  /// Resolves where a flattened output should be read from.
+  ///
+  /// The configured path may be a folder (Windows output: `.../Release`) or a
+  /// file (APK/AAB: `.../app-release.apk`). When the path itself is a folder it
+  /// is searched recursively; when it is a file (or missing) its parent folder
+  /// is searched instead. Returns `null` when neither exists.
+  Future<String?> _resolveSourceFolder(String path) async {
+    final normalized = p.normalize(path);
+    if (await storage.exists(normalized)) {
+      // The Windows output path is a folder, but in this case there are no
+      // folders to enumerate; its parent still holds the release files.
+      if (p.extension(normalized).isEmpty) {
+        final files = await storage.listFilesRecursive(normalized);
+        if (files.isNotEmpty) {
+          return normalized;
+        }
+        final parent = p.dirname(normalized);
+        return await storage.exists(parent) ? parent : null;
+      }
+      final parent = p.dirname(normalized);
+      return await storage.exists(parent) ? parent : null;
+    }
+    final parent = p.dirname(normalized);
+    if (parent == normalized) {
+      return null;
+    }
+    return await storage.exists(parent) ? parent : null;
   }
 
   Future<int> _copyTree({
@@ -326,7 +362,29 @@ class ProcessService {
   }
 
   Future<List<String>> _projectNames(AppGrabConfig config) async {
-    return storage.listImmediateSubfolders(config.baseFolder);
+    final folders = await storage.listImmediateSubfolders(config.baseFolder);
+    final filter = config.projectFilter.trim().toLowerCase();
+    if (filter.isEmpty) {
+      return folders;
+    }
+    final terms = filter
+        .split(RegExp(r'[\s,]+'))
+        .where((term) => term.isNotEmpty)
+        .toList(growable: false);
+    if (terms.isEmpty) {
+      return folders;
+    }
+    return folders
+        .where(
+          (folder) => terms.any(
+            (term) => folder.toLowerCase().contains(term),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  bool _isIconFolder(String name) {
+    return name.contains('-icons') || name.contains('-incons');
   }
 
   String _projectNameFromIconFolder(String name) {

@@ -7,11 +7,14 @@ import 'package:appgrab/storage/directory_storage.dart';
 import 'package:appgrab/storage/settings_store.dart';
 
 class _FakeStorage implements DirectoryStorage {
+  _FakeStorage([this.folders = const <String>[]]);
+
+  final List<String> folders;
+
   @override
   Future<bool> exists(String path) async => false;
   @override
-  Future<List<String>> listImmediateSubfolders(String path) async =>
-      const <String>[];
+  Future<List<String>> listImmediateSubfolders(String path) async => folders;
   @override
   Future<List<String>> listAllSubfolders(String path) async => const <String>[];
   @override
@@ -54,5 +57,26 @@ void main() {
     expect(find.text('Manual'), findsOneWidget);
     expect(find.text('Help'), findsOneWidget);
     expect(find.text('Information'), findsOneWidget);
+  });
+
+  testWidgets('project filter limits the visible folders', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'projectFilter': 'app',
+    });
+    final controller = AppGrabController(
+      settingsStore: const SettingsStore(),
+      storage: _FakeStorage(<String>['appgrab', 'other', 'myapp']),
+    );
+    await tester.runAsync(controller.initialize);
+
+    expect(controller.folders, <String>['appgrab', 'other', 'myapp']);
+    expect(controller.visibleFolders, <String>['appgrab', 'myapp']);
+    controller.selectAll();
+    expect(controller.selectedFolders, <String>{'appgrab', 'myapp'});
   });
 }
