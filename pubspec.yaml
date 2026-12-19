@@ -4,7 +4,7 @@ publish_to: 'none'
 
 # Version name + build number. The MSIX version is msix_version below.
 # Keep msix_version in step with the version name (x.y.z -> x.y.z.0).
-version: 0.1.56+57
+version: 0.1.59+60
 
 environment:
   sdk: ^3.14.3
@@ -39,7 +39,7 @@ msix_config:
   identity_name: com.stefanronnkvist.free.appgrab
   publisher: CN=Msix Testing, O=Msix Testing Corporation, S=Some-State, C=US
   publisher_display_name: Stefan Ronnkvist
-  msix_version: 0.1.56.0
+  msix_version: 0.1.59.0
   logo_path: assets/play_store_512.png
   description: Collect Windows, Android, and web release files from Flutter projects into one destination folder.
   languages: en-us
