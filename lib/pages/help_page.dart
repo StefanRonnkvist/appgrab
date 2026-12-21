@@ -16,8 +16,8 @@ class HelpPage extends StatelessWidget {
           title: 'What App Grab does',
           body:
               'App Grab copies existing release files into '
-              '<destination>/<project>. It does not build, publish, upload, or '
-              'delete source artifacts.',
+              '<destination>/<project>. It does not build projects, publish '
+              'releases, or delete source artifacts.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -47,9 +47,10 @@ class HelpPage extends StatelessWidget {
           title: '2. Optional Project Filter',
           body:
               'Add a Project Filter in Settings (space or comma separated '
-              'names, e.g. "myapp other") to limit the Folders card and all '
-              'collection steps to project folders whose names contain one of '
-              'the terms. Leave it empty to include every folder.',
+              'names, e.g. "myapp other") to limit the Folders card to project '
+              'folders whose names contain one of the terms. Leave it empty to '
+              'list every folder. The filter only changes what is listed; the '
+              'ticked folders are always what gets processed.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -67,19 +68,23 @@ class HelpPage extends StatelessWidget {
               'The Folders card lists the immediate subfolders of the Base '
               'Folder (limited by the Project Filter). Tick the projects to '
               'collect, or use Select All / Clear. Refresh re-reads the folder. '
-              'The selected count is shown below the list.',
+              'The selected count is shown below the list. Only the selected '
+              'folders are processed, in Automatic and Manual alike.',
         ),
         SizedBox(height: 12),
         InfoCard(
           icon: Icons.play_circle_outline,
           title: '5. Run Automatic or Manual',
           body:
-              'Automatic > Proceed runs the full workflow: create project '
-              'folders, Windows EXE/MSIX/DLL, APK, AAB, web build, scripts/tool '
-              '.ps1 files, store_listing files, VS Code JSON, matching Play '
-              'Store icons, and empty-folder cleanup. A missing output or '
-              'failed step does not stop later steps. Manual runs any one step '
-              'on its own.',
+              'Automatic > Proceed runs the full workflow on the selected '
+              'folders: create project folders, Windows (.exe/.msix/.dll) files, '
+              'Android .apk, .aab, web build, scripts/tool .ps1 files, '
+              'store_listing files, VS Code .json files, matching Play Store '
+              'icons, and empty-folder cleanup. A '
+              'missing output or failed step does not stop later steps. Manual '
+              'runs any one of the same steps on its own, also only for the '
+              'selected folders. With nothing selected, no step runs and the '
+              'Process card asks you to select folders.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -100,10 +105,10 @@ class HelpPage extends StatelessWidget {
           body:
               'A sibling folder whose name contains -icons or -incons (an '
               'immediate subfolder of the Base Folder) can provide '
-              'android/play_store_512.png. Its matching project must have '
-              'build/web. This step scans the whole Base Folder regardless of '
-              'selection and copies the icon into the source web build and the '
-              'destination web folder.',
+              'android/play_store_512.png. Its matching project must be '
+              'selected and have build/web. The icon is copied into the source '
+              'web build and the destination web folder. Unselected projects '
+              'are left untouched.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -114,8 +119,10 @@ class HelpPage extends StatelessWidget {
               'with duplicate names overwrite one another. Source files are not '
               'deleted; writing an icon into build/web is the only source '
               'change. Results and paths appear in the Process card on the App '
-              'tab. Clean Folders scans the whole destination and removes only '
-              'empty subfolders.',
+              'tab. Clean Folders only removes empty subfolders inside the '
+              'destination folders of the selected projects (including an empty '
+              'project folder); it never removes the destination itself or '
+              'touches unselected projects.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -124,9 +131,9 @@ class HelpPage extends StatelessWidget {
           body:
               'At startup the app posts its app name, package name, developer '
               'name, and build date to stefanronnkvist.com. On the Information '
-              'tab, Contact opens the support form, and Responses fetches this '
-              'app\'s submissions from stefanronnkvist.com. File collection '
-              'works offline.',
+              'tab, Upload App Data sends the same details again, Contact opens '
+              'the support form, and Responses fetches this app\'s submissions '
+              'from stefanronnkvist.com. File collection works offline.',
         ),
       ],
     );

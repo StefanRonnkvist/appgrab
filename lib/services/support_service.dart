@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -126,20 +124,4 @@ class SupportService {
   }
 }
 
-/// Kept separate so the support screen can display raw data safely if needed.
-String encodeDebugSupport(List<SupportSubmission> items) {
-  return jsonEncode(
-    items
-        .map(
-          (item) => <String, String>{
-            'name': item.name,
-            'email': item.email,
-            'message': item.message,
-            'package': item.package,
-            'version': item.version,
-            'response': item.response,
-          },
-        )
-        .toList(growable: false),
-  );
-}
+

@@ -3,12 +3,11 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../app_grab_config.dart';
 import '../process/process_service.dart';
+import '../process/process_step.dart';
+import '../services/app_data_reporter.dart' as appdata;
 import '../services/support_service.dart';
 import '../storage/directory_storage.dart';
-import '../storage/directory_storage_stub.dart'
-    if (dart.library.io) '../storage/directory_storage_io.dart'
-    if (dart.library.html) '../storage/directory_storage_web.dart'
-    as platform;
+import '../storage/platform_storage.dart';
 import '../storage/settings_store.dart';
 import '../widgets/settings_dialog.dart';
 
@@ -20,14 +19,17 @@ class AppGrabController extends ChangeNotifier {
     DirectoryStorage? storage,
   }) : _settingsStore = settingsStore ?? const SettingsStore(),
        _supportService = supportService ?? const SupportService(),
-       _storage = storage ?? platform.createDirectoryStorage();
+       _storage = storage ?? createPlatformStorage() {
+    _service = ProcessService(_storage, _addLog);
+  }
 
   final SettingsStore _settingsStore;
   final SupportService _supportService;
   final DirectoryStorage _storage;
+  late final ProcessService _service;
 
-  /// File-system storage used by the collection steps.
-  DirectoryStorage get storage => _storage;
+  /// The single [ProcessService] instance shared by automatic and manual steps.
+  ProcessService get service => _service;
 
   AppGrabConfig _config = AppGrabConfig.defaults;
   AppGrabConfig get config => _config;
@@ -72,6 +74,13 @@ class AppGrabController extends ChangeNotifier {
   bool _loadingSubmissions = false;
   bool get loadingSubmissions => _loadingSubmissions;
 
+  bool _uploadingAppData = false;
+  bool get uploadingAppData => _uploadingAppData;
+
+  /// Status line from the last manual app-data upload (Information tab).
+  String _appDataStatus = '';
+  String get appDataStatus => _appDataStatus;
+
   String _appVersion = '';
   String get appVersion => _appVersion;
 
@@ -80,7 +89,7 @@ class AppGrabController extends ChangeNotifier {
     notifyListeners();
     try {
       _config = await _settingsStore.load();
-      _fileSystemSupported = await platform.isFileSystemSupported();
+      _fileSystemSupported = await isPlatformFileSystemSupported();
       _appVersion = await _readAppVersion();
       await reloadFolders();
     } finally {
@@ -162,28 +171,15 @@ class AppGrabController extends ChangeNotifier {
       return;
     }
     await _runStep('Automatic', () async {
-      final selected = _orderedSelection();
+      final selected = orderedSelection();
       if (selected.isEmpty) {
         return 'No project folders selected. Select folders in the Folders '
             'card on the App tab.';
       }
-      final service = ProcessService(_storage, _addLog);
-      final steps = <Future<String> Function()>[
-        () => service.createProjectFolders(_config),
-        () => service.copyWindows(_config),
-        () => service.copyApk(_config),
-        () => service.copyAab(_config),
-        () => service.copyWeb(_config),
-        () => service.copyScriptsAndTool(_config),
-        () => service.copyStoreListing(_config, selected),
-        () => service.copyJsonFiles(_config, selected),
-        () => service.copyPlayStoreIconsToWeb(_config),
-        () => service.cleanFolders(_config),
-      ];
       final results = <String>[];
-      for (final step in steps) {
+      for (final step in _buildSteps(selected)) {
         try {
-          results.add(await step());
+          results.add(await step.action());
         } catch (error) {
           _addLog('Error: ${_formatError(error)}');
         }
@@ -192,11 +188,88 @@ class AppGrabController extends ChangeNotifier {
     });
   }
 
-  Future<void> runManual(String label, Future<String> Function() action) async {
+  /// Runs one named step against the current selection. Manual buttons and the
+  /// automatic workflow share the same step list.
+  Future<void> runManual(String label) async {
     if (_busy) {
       return;
     }
-    await _runStep(label, action);
+    final step = _buildSteps(orderedSelection())
+        .where((candidate) => candidate.label == label)
+        .firstOrNull;
+    if (step == null) {
+      return;
+    }
+    await _runStep(label, step.action);
+  }
+
+  /// The manual buttons. They run the same steps as Automatic, with Create
+  /// Project Folders shown last.
+  List<ProcessStep> get manualSteps {
+    final steps = _buildSteps(const <String>[]);
+    final create = steps.where((step) => step.label == 'Create Project Folders');
+    return <ProcessStep>[
+      ...steps.where((step) => step.label != 'Create Project Folders'),
+      ...create,
+    ];
+  }
+
+  /// Builds the workflow in automatic order. Every step receives [projects] so
+  /// only the selected folders are processed in automatic and manual modes.
+  List<ProcessStep> _buildSteps(List<String> projects) {
+    final config = _config;
+    return <ProcessStep>[
+      ProcessStep(
+        label: 'Create Project Folders',
+        icon: Icons.create_new_folder_outlined,
+        action: () => _service.createProjectFolders(config, projects),
+      ),
+      ProcessStep(
+        label: 'Copy Windows EXE/MSIX',
+        icon: Icons.desktop_windows_outlined,
+        action: () => _service.copyWindows(config, projects),
+      ),
+      ProcessStep(
+        label: 'Copy Android APK',
+        icon: Icons.android,
+        action: () => _service.copyApk(config, projects),
+      ),
+      ProcessStep(
+        label: 'Copy Android AAB',
+        icon: Icons.shopping_bag_outlined,
+        action: () => _service.copyAab(config, projects),
+      ),
+      ProcessStep(
+        label: 'Copy Web Contents',
+        icon: Icons.language,
+        action: () => _service.copyWeb(config, projects),
+      ),
+      ProcessStep(
+        label: 'Copy Scripts and Tool Files',
+        icon: Icons.code,
+        action: () => _service.copyScriptsAndTool(config, projects),
+      ),
+      ProcessStep(
+        label: 'Copy Store Listing',
+        icon: Icons.storefront_outlined,
+        action: () => _service.copyStoreListing(config, projects),
+      ),
+      ProcessStep(
+        label: 'Copy JSON Files',
+        icon: Icons.data_object,
+        action: () => _service.copyJsonFiles(config, projects),
+      ),
+      ProcessStep(
+        label: 'Copy Play Store Icons to Web',
+        icon: Icons.image_outlined,
+        action: () => _service.copyPlayStoreIconsToWeb(config, projects),
+      ),
+      ProcessStep(
+        label: 'Clean Folders',
+        icon: Icons.cleaning_services_outlined,
+        action: () => _service.cleanFolders(config, projects),
+      ),
+    ];
   }
 
   Future<void> _runStep(String label, Future<String> Function() action) async {
@@ -217,14 +290,10 @@ class AppGrabController extends ChangeNotifier {
     }
   }
 
-  List<String> _orderedSelection() {
-    return visibleFolders
-        .where(_selectedFolders.contains)
-        .toList(growable: false);
-  }
-
   /// Selected folders in display order (respecting the Project Filter).
-  List<String> orderedSelection() => _orderedSelection();
+  List<String> orderedSelection() => visibleFolders
+      .where(_selectedFolders.contains)
+      .toList(growable: false);
 
   Future<void> editSettings(BuildContext context) async {
     final result = await showSettingsDialog(context, _config);
@@ -255,6 +324,37 @@ class AppGrabController extends ChangeNotifier {
       _submissions = const <SupportSubmission>[];
     } finally {
       _loadingSubmissions = false;
+      notifyListeners();
+    }
+  }
+
+  /// Uploads the current app data (developer, app name, package name, and
+  /// build date) to the appdata endpoint and reports the result.
+  Future<void> uploadAppData() async {
+    if (_uploadingAppData) {
+      return;
+    }
+    _uploadingAppData = true;
+    _appDataStatus = '';
+    notifyListeners();
+    try {
+      final result = await appdata.uploadAppData();
+      if (result.ok) {
+        _appDataStatus = result.message.isEmpty
+            ? 'App data uploaded.'
+            : 'App data uploaded: ${result.message}';
+      } else {
+        final reason = result.statusCode == 0
+            ? 'no connection'
+            : 'status ${result.statusCode}';
+        _appDataStatus = result.message.isEmpty
+            ? 'Upload failed ($reason).'
+            : 'Upload failed ($reason): ${result.message}';
+      }
+    } catch (error) {
+      _appDataStatus = 'Upload failed: ${_formatError(error)}';
+    } finally {
+      _uploadingAppData = false;
       notifyListeners();
     }
   }

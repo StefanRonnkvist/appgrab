@@ -27,6 +27,27 @@ class InformationPage extends StatelessWidget {
         const SizedBox(height: 8),
         Card(
           child: ListTile(
+            leading: const Icon(Icons.cloud_upload_outlined),
+            title: const Text('Upload App Data'),
+            subtitle: Text(
+              controller.appDataStatus.isEmpty
+                  ? 'Send this app\'s name, package, developer, and build date '
+                        'to stefanronnkvist.com.'
+                  : controller.appDataStatus,
+            ),
+            trailing: controller.uploadingAppData
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.file_upload_outlined),
+            onTap: controller.uploadingAppData ? null : controller.uploadAppData,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
             leading: const Icon(Icons.mail_outline),
             title: const Text('Contact'),
             subtitle: const Text(

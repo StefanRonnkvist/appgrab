@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
-import '../app_grab_config.dart';
 import 'directory_storage.dart';
 
 class IoDirectoryStorage implements DirectoryStorage {
@@ -141,9 +140,7 @@ Future<bool> isFileSystemSupported() async {
   return true;
 }
 
-Future<List<String>> listProjectFolders(AppGrabConfig config) async {
-  return IoDirectoryStorage().listImmediateSubfolders(config.baseFolder);
-}
+
 
 Future<String> pickDirectoryPath({required String initialDirectory}) async {
   if (!Platform.isWindows &&

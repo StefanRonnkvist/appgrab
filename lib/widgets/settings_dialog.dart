@@ -1,10 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_grab_config.dart';
-import '../storage/directory_storage_stub.dart'
-    if (dart.library.io) '../storage/directory_storage_io.dart'
-    if (dart.library.html) '../storage/directory_storage_web.dart'
-    as platform;
+import '../storage/platform_storage.dart';
 
 /// Opens the Settings dialog and returns the saved config, or null on cancel.
 Future<AppGrabConfig?> showSettingsDialog(
@@ -25,7 +22,7 @@ Future<AppGrabConfig?> showSettingsDialog(
 
   Future<void> browse(String key, BuildContext dialogContext) async {
     try {
-      final picked = await platform.pickDirectoryPath(
+      final picked = await pickDirectory(
         initialDirectory: controllers[key]!.text.trim(),
       );
       controllers[key]!.text = picked;

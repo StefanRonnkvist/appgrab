@@ -78,4 +78,31 @@ void main() {
     controller.selectAll();
     expect(controller.selectedFolders, <String>{'appgrab', 'myapp'});
   });
+
+  testWidgets('manual steps are listed and require a selection', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = AppGrabController(
+      settingsStore: const SettingsStore(),
+      storage: _FakeStorage(<String>['appgrab', 'other']),
+    );
+    await tester.runAsync(controller.initialize);
+
+    final labels = controller.manualSteps.map((step) => step.label).toList();
+    expect(labels, contains('Copy Android APK'));
+    expect(labels, contains('Clean Folders'));
+    // Create Project Folders is shown last in Manual; Automatic runs it first.
+    expect(labels.last, 'Create Project Folders');
+    expect(labels.length, 10);
+
+    // With nothing selected, a manual run reports the missing selection
+    // instead of processing unselected folders.
+    await controller.runManual('Copy Android APK');
+    expect(controller.status, 'No selected folders to process.');
+    expect(controller.orderedSelection(), isEmpty);
+  });
 }

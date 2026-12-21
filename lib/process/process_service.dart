@@ -16,8 +16,10 @@ class ProcessService {
     '.dll',
   ];
 
-  Future<String> createProjectFolders(AppGrabConfig config) async {
-    final projects = await _projectNames(config);
+  Future<String> createProjectFolders(
+    AppGrabConfig config,
+    List<String> projects,
+  ) async {
     if (projects.isEmpty) {
       return 'No selected folders to create.';
     }
@@ -27,9 +29,10 @@ class ProcessService {
     return 'Created ${projects.length} project folder(s).';
   }
 
-  Future<String> copyWindows(AppGrabConfig config) {
+  Future<String> copyWindows(AppGrabConfig config, List<String> projects) {
     return _copyFlattened(
       config,
+      projects: projects,
       sourceRelative: config.windowsOutput,
       fallbackRelative: AppGrabConfig.defaultWindowsOutput,
       extensions: _windowsExtensions,
@@ -38,9 +41,10 @@ class ProcessService {
     );
   }
 
-  Future<String> copyApk(AppGrabConfig config) {
+  Future<String> copyApk(AppGrabConfig config, List<String> projects) {
     return _copyFlattened(
       config,
+      projects: projects,
       sourceRelative: config.apkOutput,
       fallbackRelative: AppGrabConfig.defaultApkOutput,
       extensions: const <String>['.apk'],
@@ -49,9 +53,10 @@ class ProcessService {
     );
   }
 
-  Future<String> copyAab(AppGrabConfig config) {
+  Future<String> copyAab(AppGrabConfig config, List<String> projects) {
     return _copyFlattened(
       config,
+      projects: projects,
       sourceRelative: config.aabOutput,
       fallbackRelative: AppGrabConfig.defaultAabOutput,
       extensions: const <String>['.aab'],
@@ -61,8 +66,7 @@ class ProcessService {
   }
 
   /// Copies build/web into `<destination>/<project>/web`, keeping structure.
-  Future<String> copyWeb(AppGrabConfig config) async {
-    final projects = await _projectNames(config);
+  Future<String> copyWeb(AppGrabConfig config, List<String> projects) async {
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
@@ -90,8 +94,10 @@ class ProcessService {
 
   /// Copies direct .ps1 files from scripts/tool and direct .json files from
   /// store_listing.
-  Future<String> copyScriptsAndTool(AppGrabConfig config) async {
-    final projects = await _projectNames(config);
+  Future<String> copyScriptsAndTool(
+    AppGrabConfig config,
+    List<String> projects,
+  ) async {
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
@@ -171,7 +177,14 @@ class ProcessService {
   /// Scans the base folder for sibling `*-icons` / `*-incons` folders that
   /// provide `android/play_store_512.png`, then copies the icon into the
   /// matching project's web build and destination web folder.
-  Future<String> copyPlayStoreIconsToWeb(AppGrabConfig config) async {
+  Future<String> copyPlayStoreIconsToWeb(
+    AppGrabConfig config,
+    List<String> projects,
+  ) async {
+    if (projects.isEmpty) {
+      return 'No selected folders to process.';
+    }
+    final selected = projects.toSet();
     final relativeWeb = normalizeRelativePath(
       config.webOutput,
       fallback: AppGrabConfig.defaultWebOutput,
@@ -197,6 +210,9 @@ class ProcessService {
         continue;
       }
       final project = _projectNameFromIconFolder(name);
+      if (!selected.contains(project)) {
+        continue;
+      }
       final webDir = p.join(config.baseFolder, project, relativeWeb);
       if (!await storage.exists(webDir)) {
         continue;
@@ -215,29 +231,65 @@ class ProcessService {
     return 'Copied $copied Play Store icon(s) to web folder(s).';
   }
 
-  /// Removes empty subfolders inside the destination (never the destination).
-  Future<String> cleanFolders(AppGrabConfig config) async {
+  /// Removes empty subfolders inside the destination project folders of the
+  /// selected projects (never the destination or unselected projects).
+  Future<String> cleanFolders(
+    AppGrabConfig config,
+    List<String> projects,
+  ) async {
+    if (projects.isEmpty) {
+      return 'No selected folders to process.';
+    }
     if (!await storage.exists(config.destinationFolder)) {
       return 'Destination folder does not exist.';
     }
-    final subfolders = await storage.listAllSubfolders(
-      config.destinationFolder,
-    );
-    subfolders.sort((a, b) => _depth(b).compareTo(_depth(a)));
     var removed = 0;
-    for (final relative in subfolders) {
-      final path = p.join(config.destinationFolder, relative);
-      final files = await storage.listFilesRecursive(path);
-      if (files.isNotEmpty) {
+    for (final project in projects) {
+      final projectDir = p.join(config.destinationFolder, project);
+      if (!await storage.exists(projectDir)) {
         continue;
       }
-      if (await storage.listAllSubfolders(path) case final nested
-          when nested.isNotEmpty) {
-        continue;
+      // Remove deepest empty folders first, then re-check so a parent that
+      // became empty after its children were removed is also cleaned up.
+      while (true) {
+        final subfolders = await storage.listAllSubfolders(projectDir);
+        if (subfolders.isEmpty) {
+          break;
+        }
+        subfolders.sort((a, b) => _depth(b).compareTo(_depth(a)));
+        var removedThisPass = 0;
+        for (final relative in subfolders) {
+          final path = p.join(projectDir, relative);
+          if (!await storage.exists(path)) {
+            continue;
+          }
+          final files = await storage.listFilesRecursive(path);
+          if (files.isNotEmpty) {
+            continue;
+          }
+          if (await storage.listAllSubfolders(path) case final nested
+              when nested.isNotEmpty) {
+            continue;
+          }
+          await storage.deleteEmptyFolder(path);
+          removed++;
+          removedThisPass++;
+          onProgress('Removed $path');
+        }
+        if (removedThisPass == 0) {
+          break;
+        }
       }
-      await storage.deleteEmptyFolder(path);
-      removed++;
-      onProgress('Removed $path');
+      // Remove the project folder itself when nothing was copied into it.
+      if (await storage.listFilesRecursive(projectDir) case final files
+          when files.isEmpty) {
+        if (await storage.listAllSubfolders(projectDir) case final nested
+            when nested.isEmpty) {
+          await storage.deleteEmptyFolder(projectDir);
+          removed++;
+          onProgress('Removed $projectDir');
+        }
+      }
     }
     if (removed == 0) {
       return 'No empty folders found to remove.';
@@ -247,13 +299,13 @@ class ProcessService {
 
   Future<String> _copyFlattened(
     AppGrabConfig config, {
+    required List<String> projects,
     required String sourceRelative,
     required String fallbackRelative,
     required List<String> extensions,
     required String emptyMessage,
     required String label,
   }) async {
-    final projects = await _projectNames(config);
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
@@ -361,10 +413,7 @@ class ProcessService {
     return copied;
   }
 
-  Future<List<String>> _projectNames(AppGrabConfig config) async {
-    final folders = await storage.listImmediateSubfolders(config.baseFolder);
-    return applyProjectFilter(folders, config.projectFilter);
-  }
+
 
   bool _isIconFolder(String name) {
     return name.contains('-icons') || name.contains('-incons');

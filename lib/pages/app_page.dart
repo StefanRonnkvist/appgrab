@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_grab_app.dart';
 import '../controllers/app_grab_controller.dart';
-import '../process/process_service.dart';
 import '../widgets/info_cards.dart';
 
 /// The App tab: purpose, path summary, folders, automatic/manual actions, log.
@@ -225,14 +224,6 @@ class _FoldersCard extends StatelessWidget {
   }
 }
 
-class _ManualAction {
-  _ManualAction(this.label, this.icon, this.action);
-
-  final String label;
-  final IconData icon;
-  final Future<String> Function() action;
-}
-
 class _ManualActions extends StatelessWidget {
   const _ManualActions({required this.controller});
 
@@ -240,72 +231,17 @@ class _ManualActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final service = ProcessService(controller.storage, controller.addLog);
-    final selected = controller.orderedSelection();
-    final config = controller.config;
-    final actions = <_ManualAction>[
-      _ManualAction(
-        'Copy Windows EXE/MSIX',
-        Icons.desktop_windows_outlined,
-        () => service.copyWindows(config),
-      ),
-      _ManualAction(
-        'Copy Android APK',
-        Icons.android,
-        () => service.copyApk(config),
-      ),
-      _ManualAction(
-        'Copy Android AAB',
-        Icons.shopping_bag_outlined,
-        () => service.copyAab(config),
-      ),
-      _ManualAction(
-        'Copy Web Contents',
-        Icons.language,
-        () => service.copyWeb(config),
-      ),
-      _ManualAction(
-        'Copy Scripts and Tool Files',
-        Icons.code,
-        () => service.copyScriptsAndTool(config),
-      ),
-      _ManualAction(
-        'Copy Store Listing',
-        Icons.storefront_outlined,
-        () => service.copyStoreListing(config, selected),
-      ),
-      _ManualAction(
-        'Copy JSON Files',
-        Icons.data_object,
-        () => service.copyJsonFiles(config, selected),
-      ),
-      _ManualAction(
-        'Copy Play Store Icons to Web',
-        Icons.image_outlined,
-        () => service.copyPlayStoreIconsToWeb(config),
-      ),
-      _ManualAction(
-        'Clean Folders',
-        Icons.cleaning_services_outlined,
-        () => service.cleanFolders(config),
-      ),
-      _ManualAction(
-        'Create Project Folders',
-        Icons.create_new_folder_outlined,
-        () => service.createProjectFolders(config),
-      ),
-    ];
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: actions
+      children: controller.manualSteps
           .map(
-            (action) => FilledButton.tonalIcon(
+            (step) => FilledButton.tonalIcon(
               onPressed: controller.busy
                   ? null
-                  : () => controller.runManual(action.label, action.action),
-              icon: Icon(action.icon),
-              label: Text(action.label),
+                  : () => controller.runManual(step.label),
+              icon: Icon(step.icon),
+              label: Text(step.label),
             ),
           )
           .toList(growable: false),

@@ -1,4 +1,3 @@
-import '../app_grab_config.dart';
 import 'directory_storage.dart';
 
 class WebDirectoryStorage implements DirectoryStorage {
@@ -58,9 +57,7 @@ Future<bool> isFileSystemSupported() async {
   return false;
 }
 
-Future<List<String>> listProjectFolders(AppGrabConfig config) async {
-  return const <String>[];
-}
+
 
 Future<String> pickDirectoryPath({required String initialDirectory}) async {
   throw UnsupportedError('The browser cannot pick local folders.');

@@ -10,7 +10,8 @@ class _MemoryStorage implements DirectoryStorage {
   final Set<String> folders = <String>{};
 
   String _n(String path) {
-    // Platform-independent fake: drop separators/leading slashes, use `/`.
+    // Platform-independent fake: normalize separators (p.join uses `\` on
+    // Windows) and drop leading slashes.
     return path
         .replaceAll('\\', '/')
         .split('/')
@@ -35,11 +36,17 @@ class _MemoryStorage implements DirectoryStorage {
     final file = _n(path);
     files[file] = content;
     // A file's parent folders exist on a real filesystem too.
-    addFolder(file.substring(0, file.lastIndexOf('/')));
+    final slash = file.lastIndexOf('/');
+    if (slash > 0) {
+      addFolder(file.substring(0, slash));
+    }
   }
 
   @override
-  Future<bool> exists(String path) async => folders.contains(_n(path));
+  Future<bool> exists(String path) async {
+    final normalized = _n(path);
+    return folders.contains(normalized) || files.containsKey(normalized);
+  }
 
   @override
   Future<List<String>> listImmediateSubfolders(String path) async {
@@ -126,7 +133,7 @@ void main() {
     );
     final service = ProcessService(storage, (_) {});
 
-    final result = await service.copyApk(config);
+    final result = await service.copyApk(config, <String>['demo']);
 
     expect(result, 'Copied 1 APK file(s) to destination folder(s).');
     expect(storage.hasFile('dest/demo/app-release.apk'), isTrue);
@@ -142,7 +149,11 @@ void main() {
     storage.addFile('dest/withfile/a.txt', 'x');
     final service = ProcessService(storage, (_) {});
 
-    final result = await service.cleanFolders(config);
+    final result = await service.cleanFolders(config, <String>[
+      'empty',
+      'withfile',
+      'parent',
+    ]);
 
     // Empty leaf folders are removed; the parent of a removed child is then
     // empty too, so it is removed as well. The folder with a file stays.
@@ -172,7 +183,7 @@ void main() {
     );
     final service = ProcessService(storage, (_) {});
 
-    final result = await service.copyWindows(config);
+    final result = await service.copyWindows(config, <String>['demo']);
 
     expect(result, 'Copied 3 Windows file(s) to destination folder(s).');
     expect(storage.hasFile('dest/demo/demo.exe'), isTrue);
@@ -180,30 +191,57 @@ void main() {
     expect(storage.hasFile('dest/demo/demo.msix'), isTrue);
   });
 
-  test('projectFilter limits collection to matching project folders', () async {
-    final storage = _MemoryStorage();
-    storage.addFile('base/alpha/build/app/outputs/apk/release/app.apk', 'a');
-    storage.addFile('base/beta/build/app/outputs/apk/release/app.apk', 'b');
-    final service = ProcessService(storage, (_) {});
-
-    final result = await service.copyApk(config.copyWith(projectFilter: 'alp'));
-
-    expect(result, 'Copied 1 APK file(s) to destination folder(s).');
-    expect(storage.hasFile('dest/alpha/app.apk'), isTrue);
-    expect(storage.hasFile('dest/beta/app.apk'), isFalse);
-  });
-
-  test('projectFilter accepts space and comma separated terms', () async {
+  test('only the selected project folders are processed', () async {
     final storage = _MemoryStorage();
     storage.addFile('base/alpha/build/app/outputs/apk/release/app.apk', 'a');
     storage.addFile('base/beta/build/app/outputs/apk/release/app.apk', 'b');
     storage.addFile('base/gamma/build/app/outputs/apk/release/app.apk', 'g');
     final service = ProcessService(storage, (_) {});
 
-    await service.copyApk(config.copyWith(projectFilter: 'alpha, gamma'));
+    final result = await service.copyApk(config, <String>['alpha', 'gamma']);
 
+    expect(result, 'Copied 2 APK file(s) to destination folder(s).');
     expect(storage.hasFile('dest/alpha/app.apk'), isTrue);
     expect(storage.hasFile('dest/gamma/app.apk'), isTrue);
     expect(storage.hasFile('dest/beta/app.apk'), isFalse);
+  });
+
+  test('cleanFolders only touches selected project folders', () async {
+    final storage = _MemoryStorage();
+    storage.addFolder('dest/selected/empty');
+    storage.addFolder('dest/unselected/empty');
+    final service = ProcessService(storage, (_) {});
+
+    final result = await service.cleanFolders(config, <String>['selected']);
+
+    expect(result, 'Removed 2 empty folder(s).');
+    expect(storage.hasFolder('dest/selected/empty'), isFalse);
+    expect(storage.hasFolder('dest/selected'), isFalse);
+    expect(storage.hasFolder('dest/unselected/empty'), isTrue);
+  });
+
+  test('copyPlayStoreIconsToWeb skips unselected projects', () async {
+    final storage = _MemoryStorage();
+    storage.addFile(
+      'base/alpha-icons/android/play_store_512.png',
+      'icon-a',
+    );
+    storage.addFile('base/alpha/build/web/index.html', '<html>');
+    storage.addFile(
+      'base/beta-icons/android/play_store_512.png',
+      'icon-b',
+    );
+    storage.addFile('base/beta/build/web/index.html', '<html>');
+    final service = ProcessService(storage, (_) {});
+
+    final result = await service.copyPlayStoreIconsToWeb(
+      config,
+      <String>['alpha'],
+    );
+
+    expect(result, 'Copied 1 Play Store icon(s) to web folder(s).');
+    expect(storage.hasFile('dest/alpha/web/play_store_512.png'), isTrue);
+    expect(storage.hasFile('dest/beta/web/play_store_512.png'), isFalse);
+    expect(storage.hasFile('base/beta/build/web/play_store_512.png'), isFalse);
   });
 }

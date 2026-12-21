@@ -9,12 +9,15 @@ macOS, Android (APK + App Bundle), iOS, and Web.
 - **Settings** persist a base folder, destination folder, the
   project-relative output paths for Windows, APK, AAB, web, and `.vscode`, and
   an optional **Project Filter** (space/comma separated names). When set, only
-  project folders whose names contain one of the terms are listed and collected.
-  Base Folder and Destination Folder have a **Browse** button.
+  project folders whose names contain one of the terms are listed. Base Folder
+  and Destination Folder have a **Browse** button.
 - **Folders** (a card on the App tab) lists the immediate subfolders of the
-  base folder (filtered when a Project Filter is set); select the projects to
-  collect.
-- **Automatic > Proceed** runs the full workflow:
+  base folder (filtered when a Project Filter is set); tick the projects to
+  process, or use Select All / Clear.
+- **Only the selected folders are processed**, in Automatic and Manual alike.
+  With nothing selected, no step runs and the Process card asks you to select
+  folders.
+- **Automatic > Proceed** runs the full workflow on the selected folders:
   1. Create `<destination>/<project>` folders
   2. Windows `.exe`, `.msix`, `.dll` (flattened)
   3. Android `.apk` (flattened)
@@ -25,14 +28,15 @@ macOS, Android (APK + App Bundle), iOS, and Web.
   7. `store_listing` recursively (structure kept)
   8. `.vscode` JSON files recursively (structure kept)
   9. Play Store icon → web build (see below)
-  10. Remove empty subfolders in the destination
-- **Manual** runs any single step.
+  10. Remove empty subfolders in the selected destination project folders
+- **Manual** runs any single step on its own, on the same selected folders.
 - **Help** explains the workflow; **Information** shows the app version, the
-  Contact link, and the Responses fetch. Results and progress are shown in the
-  **Process** card on the App tab.
+  Contact link, the Responses fetch, and **Upload App Data**. Results and
+  progress are shown in the **Process** card on the App tab.
 
-App Grab copies files that already exist. It does not build, publish, upload, or
-delete source artifacts.
+App Grab copies files that already exist. It does not build projects, publish
+releases, or delete source artifacts. The only network upload is the small app
+metadata report (see below).
 
 ## Destination layout
 
@@ -42,7 +46,7 @@ delete source artifacts.
 | `build/app/outputs/apk/release/**/*.apk` | `<project>/*` (flattened) |
 | `build/app/outputs/bundle/release/**/*.aab` | `<project>/*` (flattened) |
 | `build/web/**` | `<project>/web/**` |
-| `scripts/*.ps1`, `tool/*.ps1` | `<project>/scripts|tool/*` |
+| `scripts/*.ps1`, `tool/*.ps1` | `<project>/scripts\|tool/*` |
 | `store_listing/*.json` | `<project>/store_listing/*` |
 | `store_listing/**` | `<project>/store_listing/**` |
 | `.vscode/**/*.json` | `<project>/.vscode/**` |
@@ -55,15 +59,20 @@ another.
 
 **Play Store icons:** a sibling folder whose name contains `-icons` (or legacy
 `-incons`) can provide `android/play_store_512.png`. Only immediate subfolders
-of the base folder are considered. The matching project must have
-`build/web`. The step scans the whole base folder regardless of selection and
-writes the icon into the source web build and the destination web folder.
+of the base folder are considered. The matching project must be selected and
+have `build/web`. The step writes the icon into the source web build and the
+destination web folder; unselected projects are left untouched.
 
-**Clean Folders** scans the whole destination and removes only empty
-subfolders; it never removes the destination itself.
+**Clean Folders** only removes empty subfolders inside the destination project
+folders of the selected projects (including an empty project folder). It never
+removes the destination itself and never touches unselected projects.
 
 ## Internet features (kept working)
 
+- **Upload App Data (Information tab):** `uploadAppData()` in
+  `lib/services/app_data_reporter.dart` POSTs the same four fields to
+  `appdata.php` (10 s timeout) and reports the server's plain-text result; the
+  server writes the public `appdata.csv`. `fetchAppDataCsv()` reads that CSV.
 - **Startup report:** `unawaited(postAppData())` in `lib/main.dart` POSTs
   `developer`, `appName`, `packageName`, and `buildDate` (form-urlencoded, 10 s
   timeout, best-effort) to `https://stefanronnkvist.com/appdata.php`. Public
@@ -80,29 +89,38 @@ lib/
   app_grab_app.dart                Root widget, theme, HomeShell (App/Help/Information tabs)
   app_grab_config.dart             Settings model, defaults, Project Filter helpers
   controllers/
-    app_grab_controller.dart       App state, automatic/manual workflow, settings actions
+    app_grab_controller.dart       App state, step list, automatic/manual workflow, settings
   pages/
     app_page.dart                  App tab: path summary, folders, automatic/manual, log
     help_page.dart                 Help tab
-    information_page.dart          Information tab: About, Contact, Responses
+    information_page.dart          Information tab: About, Upload App Data, Contact, Responses
   widgets/
     info_cards.dart                InfoCard, BannerCard, KeyValueRow
     settings_dialog.dart           Settings dialog (with Browse for base/destination)
-  process/process_service.dart    All copy/clean/create operations
-  services/app_data_reporter.dart  Startup report POST
-  services/support_service.dart    Contact + Responses CSV
+  process/
+    process_service.dart           All copy/clean/create operations
+    process_step.dart              One named step (label, icon, action)
+  services/
+    app_data_reporter.dart         Startup report POST
+    support_service.dart           Contact + Responses CSV
   storage/
-    directory_storage.dart         DirectoryStorage interface + helpers
+    directory_storage.dart         DirectoryStorage interface + path helpers
     directory_storage_io.dart      dart:io implementation + folder picker
     directory_storage_web.dart     Browser stub (no local file access)
     directory_storage_stub.dart    Fallback stub
+    platform_storage.dart          Picks the implementation for the platform
     settings_store.dart            SharedPreferences persistence
 test/
   app_data_reporter_test.dart      Startup report payload + failure handling
   config_test.dart                 Settings persistence + Project Filter helpers
   process_service_test.dart        ProcessService with in-memory storage
   io_process_integration_test.dart ProcessService on real temp folders
-  widget_test.dart                 Main screen + filter smoke tests
+  widget_test.dart                 Main screen, filter, and manual-step smoke tests
+store_listing/
+  google_play_short_description.txt  Google Play short description
+  google_play_full_description.txt   Google Play full description
+scripts/                           Build, version, audit, and git helper scripts
+tool/                              Extra build and dependency helper scripts
 ```
 
 `lib/main.dart` re-exports the public widgets and controller so tests and other
@@ -135,10 +153,14 @@ Build outputs:
 - `build\app\outputs\flutter-apk\app-release.apk`
 - `build\app\outputs\bundle\release\app-release.aab`
 - `build\windows\x64\runner\Release\`
-- `build\windows\x64\runner\Release\appgrab.msix`
+- `build\windows\x64\runner\Release\App Grab.msix`
 - `build\macos\Build\Products\Release\App Grab.app`
 - `build\ios\iphoneos\Runner.app`
 - `build\web\`
+
+VS Code tasks in `.vscode/tasks.json` wrap the common flows: version bump
+(`scripts/bump-version.ps1`), release builds, and the docs audit
+(`scripts/audit-docs.ps1`).
 
 ## Platform notes
 
@@ -154,4 +176,4 @@ Build outputs:
 
 ## Version
 
-`0.1.52+53`
+`0.1.61+62`

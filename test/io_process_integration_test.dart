@@ -86,17 +86,18 @@ void main() {
   test(
     'automatic workflow copies every category into a real destination',
     () async {
+      const selected = <String>['demo', 'other'];
       final results = <String>[
-        await service.createProjectFolders(config),
-        await service.copyWindows(config),
-        await service.copyApk(config),
-        await service.copyAab(config),
-        await service.copyWeb(config),
-        await service.copyScriptsAndTool(config),
-        await service.copyStoreListing(config, <String>['demo']),
-        await service.copyJsonFiles(config, <String>['demo']),
-        await service.copyPlayStoreIconsToWeb(config),
-        await service.cleanFolders(config),
+        await service.createProjectFolders(config, selected),
+        await service.copyWindows(config, selected),
+        await service.copyApk(config, selected),
+        await service.copyAab(config, selected),
+        await service.copyWeb(config, selected),
+        await service.copyScriptsAndTool(config, selected),
+        await service.copyStoreListing(config, selected),
+        await service.copyJsonFiles(config, selected),
+        await service.copyPlayStoreIconsToWeb(config, selected),
+        await service.cleanFolders(config, selected),
       ];
 
       bool has(String relative) => File(p.join(dest, relative)).existsSync();
@@ -164,10 +165,12 @@ void main() {
       Directory(p.join(dest, 'empty', 'nested')).createSync(recursive: true);
       writeFile(p.join(dest, 'keep', 'file.txt'), 'x');
 
-      final result = await service.cleanFolders(config);
+      final result = await service.cleanFolders(config, <String>['empty', 'keep']);
 
+      // The nested empty folder and the now-empty project folder are removed.
       expect(result, 'Removed 2 empty folder(s).');
       expect(Directory(p.join(dest, 'empty')).existsSync(), isFalse);
+      expect(Directory(p.join(dest, 'empty', 'nested')).existsSync(), isFalse);
       expect(Directory(p.join(dest, 'keep')).existsSync(), isTrue);
       expect(File(p.join(dest, 'keep', 'file.txt')).existsSync(), isTrue);
       expect(Directory(dest).existsSync(), isTrue);
@@ -180,13 +183,53 @@ void main() {
     );
 
     expect(
-      await service.copyWindows(missing),
-      'No selected folders to process.',
+      await service.copyWindows(missing, <String>['demo']),
+      'No .exe or .msix files found.',
     );
-    expect(await service.copyWeb(missing), 'No selected folders to process.');
     expect(
-      await service.copyPlayStoreIconsToWeb(missing),
+      await service.copyWeb(missing, <String>['demo']),
+      'No web files found.',
+    );
+    expect(
+      await service.copyPlayStoreIconsToWeb(missing, <String>['demo']),
       'No matching Play Store icons and web folders found.',
     );
+  });
+
+  test(
+    'only selected folders are processed, unselected are left untouched',
+    () async {
+      const selected = <String>['demo'];
+      await service.createProjectFolders(config, selected);
+      await service.copyWindows(config, selected);
+      await service.copyApk(config, selected);
+      await service.copyWeb(config, selected);
+      await service.copyPlayStoreIconsToWeb(config, selected);
+
+      bool has(String relative) => File(p.join(dest, relative)).existsSync();
+      expect(has('demo/app-release.apk'), isTrue);
+      expect(has('demo/web/index.html'), isTrue);
+      expect(has('demo/web/play_store_512.png'), isTrue);
+      // `other` was not selected: nothing is created or copied for it.
+      expect(Directory(p.join(dest, 'other')).existsSync(), isFalse);
+      expect(has('other/app-release.apk'), isFalse);
+      expect(has('other/web/play_store_512.png'), isFalse);
+    },
+  );
+
+  test('empty selection is a no-op', () async {
+    expect(
+      await service.copyApk(config, const <String>[]),
+      'No selected folders to process.',
+    );
+    expect(
+      await service.copyPlayStoreIconsToWeb(config, const <String>[]),
+      'No selected folders to process.',
+    );
+    expect(
+      await service.cleanFolders(config, const <String>[]),
+      'No selected folders to process.',
+    );
+    expect(Directory(dest).existsSync(), isFalse);
   });
 }

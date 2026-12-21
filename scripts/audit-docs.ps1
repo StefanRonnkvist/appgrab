@@ -2,26 +2,22 @@ param(
     [switch]$OpenReport
 )
 
-# Audits Image Resize's user-facing documentation against the app it describes:
+# Audits App Grab's user-facing documentation against the app it describes:
 #   README.md
 #   store_listing/google_play_short_description.txt
-#   store_listing/google_play_long_description.txt
-#   lib/widgets/help_dialog.dart        (the in-app Help dialog)
-#   lib/widgets/help_tab.dart           (the in-app Help tab)
+#   store_listing/google_play_full_description.txt
+#   lib/pages/help_page.dart            (the in-app Help tab)
 #
-# Facts (version, package name, tabs, presets, format support) are read out of
-# the source, so the docs cannot quietly drift from the app. Every check writes
-# a PASS or FAIL line; the script exits 1 if any check failed, so it can gate a
-# build.
+# Facts (version, package name, tabs, collected formats, selected-folders
+# behaviour) are read out of the source, so the docs cannot quietly drift from
+# the app. Every check writes a PASS or FAIL line; the script exits 1 if any
+# check failed, so it can gate a build.
 
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-
-# Dotted helpers below (Join-Path $root ...) bind to whatever variable was
-# written last, including script variables such as $metadataPath, so pin the
-# root and join paths without relying on the provider's automatic variables.
 $projectRoot = [System.IO.Path]::GetFullPath($root)
+
 function Join-Root([string]$relative) {
     return [System.IO.Path]::Combine($projectRoot, $relative)
 }
@@ -39,16 +35,14 @@ function Get-DocText([string]$relative) {
 }
 
 $pubspec = Get-DocText 'pubspec.yaml'
-$metadata = Get-DocText 'lib/app/app_metadata.dart'
-$main = Get-DocText 'lib/main.dart'
-$help = Get-DocText 'lib/widgets/help_dialog.dart'
-$helpTab = Get-DocText 'lib/widgets/help_tab.dart'
-$presets = Get-DocText 'lib/models/resize_preset.dart'
-$imageSource = Get-DocText 'lib/models/image_source.dart'
-$service = Get-DocText 'lib/services/image_service.dart'
+$reporter = Get-DocText 'lib/services/app_data_reporter.dart'
+$shell = Get-DocText 'lib/app_grab_app.dart'
+$helpTab = Get-DocText 'lib/pages/help_page.dart'
+$service = Get-DocText 'lib/process/process_service.dart'
+$controller = Get-DocText 'lib/controllers/app_grab_controller.dart'
 $readme = Get-DocText 'README.md'
 $short = Get-DocText 'store_listing/google_play_short_description.txt'
-$full = Get-DocText 'store_listing/google_play_long_description.txt'
+$full = Get-DocText 'store_listing/google_play_full_description.txt'
 
 $failures = New-Object System.Collections.Generic.List[string]
 $checks = New-Object System.Collections.Generic.List[string]
@@ -74,19 +68,25 @@ if (-not $versionMatch.Success) {
 $versionName = $versionMatch.Groups['name'].Value
 $versionFull = "$versionName+$($versionMatch.Groups['build'].Value)"
 
-$metadataVersion = [regex]::Match($metadata, "appVersion\s*=\s*'(?<value>[^']*)'")
-if (-not $metadataVersion.Success) {
-    throw 'Could not read appVersion from lib/app/app_metadata.dart'
+$msixMatch = [regex]::Match($pubspec, '(?m)^\s*msix_version:\s*(?<value>[0-9.]+)\s*$')
+if (-not $msixMatch.Success) {
+    throw 'Could not read msix_version from pubspec.yaml'
 }
-$metadataVersion = $metadataVersion.Groups['value'].Value
+$msixVersion = $msixMatch.Groups['value'].Value
 
-$metadataPackage = [regex]::Match($metadata, "appPackageName\s*=\s*'(?<value>[^']*)'")
-if (-not $metadataPackage.Success) {
-    throw 'Could not read appPackageName from lib/app/app_metadata.dart'
+$reportedPackage = [regex]::Match($reporter, "appPackageName\s*=\s*'(?<value>[^']*)'")
+if (-not $reportedPackage.Success) {
+    throw 'Could not read appPackageName from lib/services/app_data_reporter.dart'
 }
-$metadataPackage = $metadataPackage.Groups['value'].Value
+$reportedPackage = $reportedPackage.Groups['value'].Value
 
-# The real applicationId is what ships, so the metadata constant has to match it.
+$msixIdentity = [regex]::Match($pubspec, '(?m)^\s*identity_name:\s*(?<value>\S+)\s*$')
+if (-not $msixIdentity.Success) {
+    throw 'Could not read msix identity_name from pubspec.yaml'
+}
+$msixIdentity = $msixIdentity.Groups['value'].Value
+
+# The real applicationId is what ships, so the reported package name must match.
 $gradleText = @(
     Get-ChildItem -Path (Join-Root 'android\app') -Filter 'build.gradle*' -File -ErrorAction SilentlyContinue |
         ForEach-Object { Get-Content -Path $_.FullName -Raw }
@@ -97,57 +97,61 @@ if (-not $realPackage.Success) {
 }
 $realPackage = $realPackage.Groups['value'].Value
 
-# Top-level navigation tabs, read from the `text: '...'` labels of the tabs in
-# the app shell's TabBar (each Tab spans several lines).
-$tabLabels = @(Get-QuotedValues ([System.IO.File]::ReadAllText((Get-RequiredFile 'lib/main.dart'))) "\btext:\s*'(?<value>[^']+)'")
+# Top-level navigation tabs, read from the NavigationDestination labels.
+$tabLabels = @(Get-QuotedValues $shell "NavigationDestination\([\s\S]*?label:\s*'(?<value>[^']+)'")
 
-# Every label the Help dialog explains ("1. Upload an image", ..., "Tips").
-$helpSectionTitles = @(Get-QuotedValues $help "_section\('(?<value>[^']+)'")
+# Every Help card title.
+$helpTitles = @(Get-QuotedValues $helpTab "title:\s*'(?<value>[^']+)'")
 
-# The Help dialog's zip bullets are written as UTF-8 text that Get-Content reads
-# back byte-for-byte as Latin-1 ('•' becomes three chars), so normalise to UTF-8
-# before looking for folder lines.
-$helpUtf8 = [System.Text.Encoding]::UTF8.GetString([System.Text.Encoding]::GetEncoding(28591).GetBytes($help))
-$helpTabUtf8 = [System.Text.Encoding]::UTF8.GetString([System.Text.Encoding]::GetEncoding(28591).GetBytes($helpTab))
+# Collected file extensions, read from the ProcessService method bodies.
+$windowsExtensions = @(Get-QuotedValues ([regex]::Match($service, '_windowsExtensions\s*=\s*<String>\[(?<list>[^\]]*)\]').Groups['list'].Value) "'(?<value>\.[a-z0-9]+)'")
+$collectedExtensions = @($windowsExtensions + @('.apk', '.aab', '.ps1', '.json')) | Sort-Object -Unique
 
-# Platform groups as they exist in the presets model.
-$presetGroups = @(Get-QuotedValues $presets "ResizePresetGroup\('(?<value>[^']+)'")
+# --- 1. Version and package identity are consistent --------------------------
 
-# Zip roots the presets actually export to, e.g. "android", "ios", "macos",
-# "windows" - read from every export path string in the presets model.
-$zipRoots = @(
-    Get-QuotedValues $presets "'(?<value>(?:android|ios|macos|windows)/[^']*)'" |
-        ForEach-Object { ($_ -split '/')[0] } |
-        Sort-Object -Unique
-)
-
-# Source formats accepted by the picker, and the max side length the app accepts.
-$formatMatch = [regex]::Match($service, '_imageExtensions\s*=\s*\[(?<list>[^\]]*)\]')
-if (-not $formatMatch.Success) {
-    throw 'Could not read the accepted image formats from lib/services/image_service.dart'
-}
-$formats = @(Get-QuotedValues $formatMatch.Groups['list'].Value "'(?<value>[^']+)'")
-$maxSize = [regex]::Match($imageSource, 'maxSize\s*=\s*(?<value>[0-9]+)').Groups['value'].Value
-
-# --- 1. Version and package name are consistent ------------------------------
-
-Add-Check -name 'app_metadata.dart matches pubspec.yaml' `
-    -passed ($metadataVersion -eq $versionName) `
-    -detail "pubspec $versionName, app_metadata $metadataVersion"
-Add-Check -name 'app_metadata.dart matches the Android applicationId' `
-    -passed ($metadataPackage -eq $realPackage) `
-    -detail "applicationId $realPackage, appPackageName $metadataPackage"
+$expectedMsix = "$versionName.0"
+Add-Check -name 'msix_version matches pubspec version' `
+    -passed ($msixVersion -eq $expectedMsix) `
+    -detail "pubspec $versionName, msix_version $msixVersion"
+Add-Check -name 'msix identity_name matches the Android applicationId' `
+    -passed ($msixIdentity -eq $realPackage) `
+    -detail "applicationId $realPackage, identity_name $msixIdentity"
+Add-Check -name 'app_data_reporter package matches the Android applicationId' `
+    -passed ($reportedPackage -eq $realPackage) `
+    -detail "applicationId $realPackage, appPackageName $reportedPackage"
+Add-Check -name 'README version matches pubspec.yaml' `
+    -passed ($readme -match [regex]::Escape("``$versionFull``")) `
+    -detail "README should state version ``$versionFull``"
 Add-Check -name 'README points at the store listing copy' -passed ($readme -match 'store_listing/') `
     -detail 'README should name the store_listing/ folder'
 
 # The README's project structure map must stay true as files move.
 $structureProblems = @()
 foreach ($relative in @(
-        'lib/app/app_metadata.dart',
-        'lib/widgets/help_dialog.dart',
-        'lib/controllers/resizer_controller.dart',
-        'lib/services/image_service.dart',
-        'lib/screens/resizer_screen.dart',
+        'lib/main.dart',
+        'lib/app_grab_app.dart',
+        'lib/app_grab_config.dart',
+        'lib/controllers/app_grab_controller.dart',
+        'lib/pages/app_page.dart',
+        'lib/pages/help_page.dart',
+        'lib/pages/information_page.dart',
+        'lib/widgets/info_cards.dart',
+        'lib/widgets/settings_dialog.dart',
+        'lib/process/process_service.dart',
+        'lib/process/process_step.dart',
+        'lib/services/app_data_reporter.dart',
+        'lib/services/support_service.dart',
+        'lib/storage/directory_storage.dart',
+        'lib/storage/directory_storage_io.dart',
+        'lib/storage/directory_storage_web.dart',
+        'lib/storage/directory_storage_stub.dart',
+        'lib/storage/platform_storage.dart',
+        'lib/storage/settings_store.dart',
+        'test/app_data_reporter_test.dart',
+        'test/config_test.dart',
+        'test/process_service_test.dart',
+        'test/io_process_integration_test.dart',
+        'test/widget_test.dart',
         'scripts/audit-docs.ps1'
     )) {
     $fileName = Split-Path -Leaf $relative
@@ -164,179 +168,102 @@ Add-Check -name 'README project structure lists the real files' -passed ($struct
 $tabProblems = @()
 foreach ($tab in $tabLabels) {
     if ($readme -notmatch [regex]::Escape($tab)) {
-        $tabProblems += "$tab is a tab in lib/main.dart but is not mentioned in README.md"
+        $tabProblems += "$tab is a tab in lib/app_grab_app.dart but is not mentioned in README.md"
     }
-    if ($tab -ne 'Resize' -and $full -notmatch [regex]::Escape($tab)) {
-        $tabProblems += "$tab is a tab in lib/main.dart but is not mentioned in the store description"
+    if ($helpTab -notmatch [regex]::Escape($tab)) {
+        $tabProblems += "$tab is a tab in lib/app_grab_app.dart but is not explained in the Help tab"
     }
 }
-$tabDetail = if ($tabLabels.Count -eq 0) { 'no navigation tabs in lib/main.dart' }
+$tabDetail = if ($tabLabels.Count -eq 0) { 'no navigation tabs in lib/app_grab_app.dart' }
     elseif ($tabProblems.Count -eq 0) { "tabs: $($tabLabels -join ', ')" }
     else { $tabProblems -join '; ' }
 Add-Check -name 'Every navigation tab is documented' -passed ($tabProblems.Count -eq 0) -detail $tabDetail
 
-# --- 3. The Help dialog explains the workflow --------------------------------
-
-Add-Check -name 'Help dialog has workflow sections' -passed ($helpSectionTitles.Count -ge 4) -detail "$($helpSectionTitles.Count) sections: $($helpSectionTitles -join '; ')"
+# --- 3. The Help tab explains the workflow -----------------------------------
 
 $helpProblems = @()
-foreach ($step in @('Upload an image', 'Save one size', 'Export a full icon pack')) {
-    if (-not ($helpSectionTitles -match [regex]::Escape($step))) {
-        $helpProblems += "no '$step' section"
+foreach ($title in @(
+        'What App Grab does',
+        'Platforms',
+        '1. Set paths in Settings',
+        '2. Optional Project Filter',
+        '3. Build outputs first',
+        '4. Select folders on the App tab',
+        '5. Run Automatic or Manual',
+        'Destination layout',
+        'Play Store icons',
+        'File safety and progress',
+        'Internet features'
+    )) {
+    if (-not ($helpTitles -match [regex]::Escape($title))) {
+        $helpProblems += "no '$title' card"
     }
 }
-$helpZipProblems = @()
-foreach ($root in $zipRoots) {
-    # The help bullets look like  '  • ios/AppIcon-*.png ...' - the bullet glyph is
-    # read back as mojibake, so only look for the folder itself.
-    if ($helpUtf8 -notmatch ([regex]::Escape($root) + '/')) {
-        $helpZipProblems += "zip folder $root/ is not explained"
-    }
-}
-$helpZipDetail = if ($helpZipProblems.Count -eq 0) { "covers $($zipRoots.Count) folders: $($zipRoots -join ', ')" }
-    else { $helpZipProblems -join '; ' }
-Add-Check -name 'Help dialog lists every zip folder' -passed ($helpZipProblems.Count -eq 0) -detail $helpZipDetail
-foreach ($size in @($maxSize)) {
-    if ($help -notmatch [regex]::Escape($size)) {
-        $helpProblems += "max size $size px is not mentioned"
-    }
-}
-$helpDetail = if ($helpProblems.Count -eq 0) { "covers $($zipRoots.Count) zip folders, max $maxSize px" }
+$helpDetail = if ($helpProblems.Count -eq 0) { "$($helpTitles.Count) cards: $($helpTitles -join '; ')" }
     else { $helpProblems -join '; ' }
-Add-Check -name 'Help dialog matches the app behaviour' -passed ($helpProblems.Count -eq 0) -detail $helpDetail
+Add-Check -name 'Help tab has every expected card' -passed ($helpProblems.Count -eq 0) -detail $helpDetail
 
-# The Help tab is the fuller guide, so it must carry the same folder map as the dialog.
-$helpTabProblems = @()
-foreach ($root in $zipRoots) {
-    if ($helpTabUtf8 -notmatch ([regex]::Escape($root) + '/')) {
-        $helpTabProblems += "zip folder $root/ is not explained"
-    }
-}
-if ($helpTab -notmatch [regex]::Escape($maxSize)) {
-    $helpTabProblems += "max size $maxSize px is not mentioned"
-}
-foreach ($tab in $tabLabels) {
-    if ($helpTab -notmatch [regex]::Escape($tab)) {
-        $helpTabProblems += "tab $tab is not explained"
-    }
-}
-$helpTabDetail = if ($helpTabProblems.Count -eq 0) { "covers $($zipRoots.Count) zip folders, max $maxSize px, tabs: $($tabLabels -join ', ')" }
-    else { $helpTabProblems -join '; ' }
-Add-Check -name 'Help tab matches the app behaviour' -passed ($helpTabProblems.Count -eq 0) -detail $helpTabDetail
+# --- 4. Every collected output type is documented ----------------------------
 
-# --- 4. The store listing does not promise formats or platforms it lacks ------
+$docProblems = @()
+foreach ($ext in $collectedExtensions) {
+    $label = $ext.TrimStart('.').ToUpperInvariant()
+    if ($readme -notmatch ([regex]::Escape($ext))) {
+        $docProblems += "README does not mention $ext"
+    }
+    if ($helpTab -notmatch ([regex]::Escape($ext))) {
+        $docProblems += "Help tab does not mention $ext"
+    }
+    if ($full -notmatch ([regex]::Escape($label))) {
+        $docProblems += "store description does not mention $label"
+    }
+}
+$docDetail = if ($docProblems.Count -eq 0) { "covers: $($collectedExtensions -join ', ')" }
+    else { $docProblems -join '; ' }
+Add-Check -name 'Every collected output type is documented' -passed ($docProblems.Count -eq 0) -detail $docDetail
 
-$storeProblems = @()
+# --- 5. The selected-folders-only rule is documented everywhere --------------
 
-# Formats: everything the picker accepts should be advertised, and the copy must
-# not name a source format the picker rejects.
-$advertisedFormats = @()
-foreach ($ext in $formats) {
-    $label = switch ($ext) {
-        'jpg' { 'JPG' }
-        'jpeg' { 'JPEG' }
-        'png' { 'PNG' }
-        'webp' { 'WebP' }
-        'bmp' { 'BMP' }
-        'gif' { 'GIF' }
-        default { $ext.ToUpperInvariant() }
+$selectionProblems = @()
+foreach ($doc in @(
+        @('README.md', $readme),
+        @('Help tab', $helpTab),
+        @('store description', $full)
+    )) {
+    $name = $doc[0]
+    $text = $doc[1]
+    if ($text -notmatch 'selected') {
+        $selectionProblems += "$name does not explain that only selected folders are processed"
     }
-    if ($full -match "\b$label\b" -or ($label -eq 'JPEG' -and $full -match '\bJPG\b')) {
-        $advertisedFormats += $label
+    if ($text -match 'regardless of selection' -or $text -match 'scans the whole (Base Folder|destination)') {
+        $selectionProblems += "$name still describes processing all folders"
     }
 }
-$requiredFormats = @($formats | ForEach-Object {
-        if ($_ -in @('jpg', 'jpeg')) { 'JPG' } else { $_.ToUpperInvariant() }
-    } | Sort-Object -Unique)
-$missingFormats = @($requiredFormats | Where-Object {
-        -not ($advertisedFormats -contains $_ -or ($_ -eq 'JPG' -and $advertisedFormats -contains 'JPEG'))
-    })
-if ($missingFormats.Count -gt 0) {
-    $storeProblems += "formats not advertised: $($missingFormats -join ', ')"
-}
-foreach ($claim in @(@('HEIC', 'heic'), @('TIFF', 'tiff'), @('AVIF', 'avif'))) {
-    if ($full -match "\b$($claim[0])\b" -and $formats -notcontains $claim[1]) {
-        $storeProblems += "claims $($claim[0]) but the picker rejects it"
-    }
-}
+$selectionDetail = if ($selectionProblems.Count -eq 0) { 'README, Help, and store copy all say selected folders only' }
+    else { $selectionProblems -join '; ' }
+Add-Check -name 'Selected-folders-only rule is documented' -passed ($selectionProblems.Count -eq 0) -detail $selectionDetail
 
-# Platforms: the copy may only say it "runs on" the ones the build tasks cover.
-# (Describing Android/iOS/macOS/Windows icon *presets* is fine - those export
-# paths exist in the app - so only the shipping claim is policed here.)
-$tasksPath = Join-Root '.vscode\tasks.json'
-$builtPlatforms = @()
-if (Test-Path -LiteralPath $tasksPath) {
-    $tasksText = (Get-Content -Path $tasksPath -Raw) -replace ',(\s*[}\]])', '$1'
-    $tasks = ($tasksText | ConvertFrom-Json).tasks
-    if ($null -eq $tasks) { $tasks = @() }
-    $taskLines = ($tasks | ForEach-Object { "$($_.label) $($_.command) $($_.args -join ' ')" }) -join "`n"
-    foreach ($rule in @(
-            @('Android', 'apk|appbundle'),
-            @('iOS', 'build ios'),
-            @('macOS', 'build macos'),
-            @('Web', 'build web'),
-            @('Windows', 'build windows|msix')
-        )) {
-        if ($taskLines -match $rule[1]) { $builtPlatforms += $rule[0] }
-    }
-}
-$runsOn = [regex]::Match($full, 'runs on (?<list>[^.]+)\.')
-if ($runsOn.Success) {
-    $claimedPlatforms = @(
-        [regex]::Matches($runsOn.Groups['list'].Value, 'Android|iOS|macOS|Web|Windows') |
-            ForEach-Object { $_.Value }
-    )
-    foreach ($platform in $claimedPlatforms) {
-        if (-not ($builtPlatforms -contains $platform)) {
-            $storeProblems += "claims it runs on $platform, but no build task produces it"
-        }
-    }
-}
-if ($full -match 'app icon pack for (?<list>[^.]+)\.') {
-    # $Matches is overwritten by the inner -notmatch, so copy it out first.
-    $headlinePlatforms = $Matches['list']
-    # Preset groups that ship icon sizes must be named in the headline.
-    foreach ($group in $presetGroups) {
-        if ($headlinePlatforms -notmatch "\b$([regex]::Escape($group))\b") {
-            $storeProblems += "icon pack headline omits $group"
-        }
-    }
-    if ($headlinePlatforms -notmatch ' and ') {
-        $storeProblems += 'icon pack headline does not separate platforms with "and"'
-    }
-}
-if ($zipRoots.Count -gt 0) {
-    $unexplainedRoots = @($zipRoots | Where-Object { $full -notmatch "\b$([regex]::Escape($_))\b" })
-    if ($unexplainedRoots.Count -gt 0) {
-        $storeProblems += "zip folders not explained: $($unexplainedRoots -join ', ')"
-    }
-}
-$storeDetail = if ($storeProblems.Count -eq 0) { "platforms built: $($builtPlatforms -join ', '); formats: $($requiredFormats -join ', ')" }
-    else { $storeProblems -join '; ' }
-Add-Check -name 'Store listing matches the app' -passed ($storeProblems.Count -eq 0) -detail $storeDetail
+# The controller must pass the selection to every step.
+$unselectedStep = @(Get-QuotedValues $controller 'ProcessStep\([\s\S]*?_service\.(?<value>createProjectFolders|copyWindows|copyApk|copyAab|copyWeb|copyScriptsAndTool|copyStoreListing|copyJsonFiles|copyPlayStoreIconsToWeb|cleanFolders)\(config, projects\)')
+$stepCount = [regex]::Matches($controller, 'ProcessStep\(').Count
+Add-Check -name 'Every workflow step receives the selected projects' `
+    -passed ($stepCount -gt 0 -and $unselectedStep.Count -eq $stepCount) `
+    -detail "$($unselectedStep.Count) of $stepCount steps pass (config, projects)"
 
-# --- 7. The Play listing cannot promise iOS, macOS or web builds --------------
+# --- 6. The internet features are still wired up -----------------------------
 
-$appleCopy = @()
-foreach ($platform in @('iOS', 'macOS', 'web')) {
-    if ($builtPlatforms -notcontains $platform -and $full -match "(?:runs on|ships? for)[^.]*\b$platform\b") {
-        $appleCopy += $platform
-    }
-}
-$appleCopyDetail = if ($appleCopy.Count -eq 0) { "copy stays within: $($builtPlatforms -join ', ')" }
-    else { "mentions $($appleCopy -join ', ') but no build task produces them" }
-Add-Check -name 'Store listing does not mention unbuilt platforms' -passed ($appleCopy.Count -eq 0) -detail $appleCopyDetail
+$internetProblems = @()
+$main = Get-DocText 'lib/main.dart'
+if ($main -notmatch 'postAppData\(\)') { $internetProblems += 'main.dart does not call postAppData()' }
+if ($reporter -notmatch 'https://stefanronnkvist\.com/appdata\.php') { $internetProblems += 'appdata endpoint changed' }
+$support = Get-DocText 'lib/services/support_service.dart'
+if ($support -notmatch 'https://stefanronnkvist\.com/contact\.php') { $internetProblems += 'contact URL changed' }
+if ($support -notmatch 'https://stefanronnkvist\.com/submissions\.csv') { $internetProblems += 'submissions URL changed' }
+$internetDetail = if ($internetProblems.Count -eq 0) { 'startup report, contact, and responses endpoints present' }
+    else { $internetProblems -join '; ' }
+Add-Check -name 'Internet features are still wired up' -passed ($internetProblems.Count -eq 0) -detail $internetDetail
 
-# Also keep the README honest: it may only list platforms the build tasks produce.
-$readmePlatforms = @(
-    Get-QuotedValues ([System.IO.File]::ReadAllText((Get-RequiredFile 'README.md'))) '(?m)^\|\s*(?<value>Android|iOS|macOS|Web|Windows)[^|]*\|'
-) | Sort-Object -Unique
-$readmeExtras = @($readmePlatforms | Where-Object { $builtPlatforms -notcontains $_ } | Select-Object -Unique)
-$readmePlatformDetail = if ($readmeExtras.Count -eq 0) { "build targets: $($readmePlatforms -join ', ')" }
-    else { "lists $($readmeExtras -join ', ') but no build task produces them" }
-Add-Check -name 'README build table lists only shipped platforms' -passed ($readmeExtras.Count -eq 0) -detail $readmePlatformDetail
-
-# --- 6. Google Play field limits ---------------------------------------------
+# --- 7. Google Play field limits ---------------------------------------------
 
 $shortText = $short.Trim()
 Add-Check -name 'Short description fits Google Play' `
@@ -358,7 +285,7 @@ if (-not (Test-Path $reportDirectory)) {
     New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
 }
 $report = @(
-    'Image Resize documentation audit'
+    'App Grab documentation audit'
     "Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
     "App version: $versionFull"
     "Package name: $realPackage"
