@@ -32,7 +32,8 @@ macOS, Android (APK + App Bundle), iOS, and Web.
 - **Manual** runs any single step on its own, on the same selected folders.
 - **Help** explains the workflow; **Information** shows the app version, the
   Contact link, the Responses fetch, and **Upload App Data**. Results and
-  progress are shown in the **Process** card on the App tab.
+  progress are shown in the **Process** card on the App tab. **Privacy** opens
+  the privacy policy in the external browser and keeps the current tab.
 
 App Grab copies files that already exist. It does not build projects, publish
 releases, or delete source artifacts. The only network upload is the small app
@@ -79,6 +80,8 @@ removes the destination itself and never touches unselected projects.
   output: `https://stefanronnkvist.com/appdata.csv`. See
   `assets/APPDATA_REPORTING.md`.
 - **Contact:** opens `https://stefanronnkvist.com/contact.php`.
+- **Privacy:** the Privacy tab opens `https://stefanronnkvist.com/appgrab_privacy.html`
+  in the external browser (it does not switch tabs).
 - **Responses:** fetches and parses `https://stefanronnkvist.com/submissions.csv`.
 
 ## Project structure
@@ -86,7 +89,7 @@ removes the destination itself and never touches unselected projects.
 ```
 lib/
   main.dart                        Entry point (startup report + runApp) and re-exports
-  app_grab_app.dart                Root widget, theme, HomeShell (App/Help/Information tabs)
+  app_grab_app.dart                Root widget, theme, HomeShell (App/Help/Information/Privacy tabs)
   app_grab_config.dart             Settings model, defaults, Project Filter helpers
   controllers/
     app_grab_controller.dart       App state, step list, automatic/manual workflow, settings
@@ -176,4 +179,4 @@ VS Code tasks in `.vscode/tasks.json` wrap the common flows: version bump
 
 ## Version
 
-`0.1.61+62`
+`0.1.62+63`

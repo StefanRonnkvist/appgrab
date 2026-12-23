@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'controllers/app_grab_controller.dart';
 import 'pages/app_page.dart';
@@ -59,7 +60,8 @@ class _AppGrabRootState extends State<AppGrabRoot> {
   }
 }
 
-/// Top-level shell with the App / Help / Information tabs and Settings button.
+/// Top-level shell with the App / Help / Information / Privacy tabs and a
+/// Settings button.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -68,7 +70,21 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _tabIndex = 0;
+  /// Tab labels in display order. The index of 'Privacy' opens the policy
+  /// instead of switching to a page (its TabBarView child is an empty
+  /// placeholder).
+  static const List<String> _tabLabels = <String>[
+    'App',
+    'Help',
+    'Information',
+    'Privacy',
+  ];
+
+  static final int _privacyTabIndex = _tabLabels.indexOf('Privacy');
+
+  static final Uri _privacyPolicyUri = Uri.parse(
+    'https://stefanronnkvist.com/appgrab_privacy.html',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -76,35 +92,78 @@ class _HomeShellState extends State<HomeShell> {
       const AppPage(),
       const HelpPage(),
       const InformationPage(),
+      const SizedBox.shrink(),
     ];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(appTitle),
-        actions: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: TextButton.icon(
-              onPressed: () => _showSettingsDialog(context),
-              icon: const Icon(Icons.settings),
-              label: const Text('Settings'),
+    return DefaultTabController(
+      length: _tabLabels.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(appTitle),
+          actions: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton.icon(
+                onPressed: () => _showSettingsDialog(context),
+                icon: const Icon(Icons.settings),
+                label: const Text('Settings'),
+              ),
+            ),
+          ],
+          bottom: PreferredSize(
+            // AppBar.bottom needs a PreferredSizeWidget; a Builder returns a
+            // plain Widget. TabBar is kTextTabBarHeight tall for text tabs.
+            preferredSize: const Size.fromHeight(kTextTabBarHeight),
+            child: Builder(
+              builder: (BuildContext context) {
+                final controller = DefaultTabController.of(context);
+                return TabBar(
+                  onTap: (int i) => _onTabTapped(i, controller),
+                  tabs: _tabLabels
+                      .map((String label) => Tab(text: label))
+                      .toList(growable: false),
+                );
+              },
             ),
           ),
-        ],
-      ),
-      body: IndexedStack(index: _tabIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (index) => setState(() => _tabIndex = index),
-        destinations: const <NavigationDestination>[
-          NavigationDestination(icon: Icon(Icons.apps), label: 'App'),
-          NavigationDestination(icon: Icon(Icons.help_outline), label: 'Help'),
-          NavigationDestination(
-            icon: Icon(Icons.info_outline),
-            label: 'Information',
-          ),
-        ],
+        ),
+        // Swiping between tabs is disabled; tabs change only via the TabBar.
+        body: TabBarView(
+          physics: const NeverScrollableScrollPhysics(),
+          children: pages,
+        ),
       ),
     );
+  }
+
+  Future<void> _openPrivacyPolicy() async {
+    try {
+      final launched = await launchUrl(
+        _privacyPolicyUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) {
+        _showPrivacyError('Could not open the privacy policy.');
+      }
+    } catch (error) {
+      _showPrivacyError('Could not open the privacy policy: $error');
+    }
+  }
+
+  void _showPrivacyError(String message) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _onTabTapped(int index, TabController controller) {
+    if (index == _privacyTabIndex) {
+      // Privacy is an action, not a page: switch back to the current tab and
+      // open the policy in the external browser. The TabBar already called
+      // animateTo(index) before onTap, so restore the previous tab.
+      controller.index = controller.previousIndex;
+      _openPrivacyPolicy();
+    }
   }
 
   Future<void> _showSettingsDialog(BuildContext context) async {

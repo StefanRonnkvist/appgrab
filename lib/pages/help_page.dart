@@ -133,7 +133,9 @@ class HelpPage extends StatelessWidget {
               'name, and build date to stefanronnkvist.com. On the Information '
               'tab, Upload App Data sends the same details again, Contact opens '
               'the support form, and Responses fetches this app\'s submissions '
-              'from stefanronnkvist.com. File collection works offline.',
+              'from stefanronnkvist.com. The Privacy tab opens the privacy policy '
+              'in the external browser and leaves the current tab unchanged. '
+              'File collection works offline.',
         ),
       ],
     );
