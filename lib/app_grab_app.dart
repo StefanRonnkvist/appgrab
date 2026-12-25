@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'controllers/app_grab_controller.dart';
 import 'pages/app_page.dart';
 import 'pages/help_page.dart';
 import 'pages/information_page.dart';
+import 'widgets/privacy_policy_tab.dart';
 
 /// App title shown in the window bar and help text.
 const String appTitle = 'App Grab';
@@ -70,21 +70,17 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  /// Tab labels in display order. The index of 'Privacy' opens the policy
-  /// instead of switching to a page (its TabBarView child is an empty
-  /// placeholder).
+  /// Tab labels in display order. The index of 'Privacy Policy' is an action,
+  /// not a page: it opens the in-app policy dialog instead of switching to a
+  /// page (its TabBarView child is an empty placeholder).
   static const List<String> _tabLabels = <String>[
     'App',
     'Help',
     'Information',
-    'Privacy',
+    'Privacy Policy',
   ];
 
-  static final int _privacyTabIndex = _tabLabels.indexOf('Privacy');
-
-  static final Uri _privacyPolicyUri = Uri.parse(
-    'https://stefanronnkvist.com/appgrab_privacy.html',
-  );
+  static final int _privacyTabIndex = _tabLabels.indexOf('Privacy Policy');
 
   @override
   Widget build(BuildContext context) {
@@ -135,35 +131,20 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _openPrivacyPolicy() async {
-    try {
-      final launched = await launchUrl(
-        _privacyPolicyUri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launched) {
-        _showPrivacyError('Could not open the privacy policy.');
-      }
-    } catch (error) {
-      _showPrivacyError('Could not open the privacy policy: $error');
-    }
-  }
-
-  void _showPrivacyError(String message) {
-    if (!mounted) {
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
   void _onTabTapped(int index, TabController controller) {
     if (index == _privacyTabIndex) {
-      // Privacy is an action, not a page: switch back to the current tab and
-      // open the policy in the external browser. The TabBar already called
+      // Privacy Policy is an action, not a page: switch back to the current
+      // tab and open the policy dialog over it. The TabBar already called
       // animateTo(index) before onTap, so restore the previous tab.
       controller.index = controller.previousIndex;
       _openPrivacyPolicy();
     }
+  }
+
+  void _openPrivacyPolicy() {
+    // _HomeShellState's context sits above the TabBar's Builder but below the
+    // MaterialApp's Navigator, so showDialog finds it.
+    showPrivacyPolicy(context);
   }
 
   Future<void> _showSettingsDialog(BuildContext context) async {

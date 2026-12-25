@@ -1,27 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher_platform_interface/link.dart';
-import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'package:appgrab/main.dart';
 import 'package:appgrab/storage/directory_storage.dart';
-
-class _FakeUrlLauncher extends UrlLauncherPlatform {
-  final List<String> launchedUrls = <String>[];
-
-  @override
-  LinkDelegate? get linkDelegate => null;
-
-  @override
-  Future<bool> canLaunch(String url) async => true;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    launchedUrls.add(url);
-    return true;
-  }
-}
 
 class _FakeStorage implements DirectoryStorage {
   _FakeStorage([this.folders = const <String>[]]);
@@ -74,51 +56,7 @@ void main() {
     expect(find.text('Manual'), findsOneWidget);
     expect(find.text('Help'), findsOneWidget);
     expect(find.text('Information'), findsOneWidget);
-    expect(find.text('Privacy'), findsOneWidget);
-  });
-
-  testWidgets('Privacy tab opens the policy and keeps the current tab', (
-    WidgetTester tester,
-  ) async {
-    tester.view.physicalSize = const Size(1400, 3000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final previousLauncher = UrlLauncherPlatform.instance;
-    final fakeLauncher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = fakeLauncher;
-    addTearDown(() => UrlLauncherPlatform.instance = previousLauncher);
-    final controller = AppGrabController(
-      settingsStore: const SettingsStore(),
-      storage: _FakeStorage(),
-    );
-    await tester.runAsync(controller.initialize);
-    await tester.pumpWidget(
-      AppGrabControllerScope(
-        controller: controller,
-        child: const MaterialApp(home: HomeShell()),
-      ),
-    );
-    await tester.pump();
-
-    final tabController = DefaultTabController.of(
-      tester.element(find.byType(TabBar)),
-    );
-    expect(tabController.index, 0);
-
-    // Move to another tab first so the Privacy tap must restore that tab
-    // rather than the initial one.
-    await tester.tap(find.text('Help'));
-    await tester.pumpAndSettle();
-    expect(tabController.index, 1);
-
-    await tester.tap(find.text('Privacy'));
-    await tester.pumpAndSettle();
-
-    expect(fakeLauncher.launchedUrls, <String>[
-      'https://stefanronnkvist.com/appgrab_privacy.html',
-    ]);
-    expect(tabController.index, 1);
+    expect(find.text('Privacy Policy'), findsOneWidget);
   });
 
   testWidgets('project filter limits the visible folders', (

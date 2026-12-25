@@ -58,6 +58,22 @@ if (-not $msixUpdated) {
 
 Set-Content -Path $pubspecPath -Value ($lines -join [Environment]::NewLine)
 
+# Keep the Dart-side copy of the version in step (shown in the Privacy Policy).
+$metadataPath = Join-Path $root 'lib\app\app_metadata.dart'
+if (Test-Path $metadataPath) {
+    $metadata = Get-Content -Path $metadataPath -Raw
+    $appVersionPattern = "(?m)^const\s+String\s+appVersion\s*=\s*'[^']*';"
+    if ($metadata -notmatch $appVersionPattern) {
+        throw "Could not find the appVersion constant in $metadataPath"
+    }
+    $updatedMetadata = [regex]::Replace(
+        $metadata,
+        $appVersionPattern,
+        "const String appVersion = '$major.$minor.$newPatch';"
+    )
+    Set-Content -Path $metadataPath -Value $updatedMetadata -NoNewline
+}
+
 # Keep README.md's version line in step when it states one.
 $readmePath = Join-Path $root 'README.md'
 $newFlutterVersion = "$major.$minor.$newPatch+$build"
@@ -118,7 +134,7 @@ if (-not $NoGit) {
     if ($LASTEXITCODE -eq 0 -and $gitRoot) {
         $gitStatus = git -C $root status --short 2>&1
         if ($gitStatus) {
-            git -C $root add pubspec.yaml android/local.properties README.md
+            git -C $root add pubspec.yaml android/local.properties README.md lib/app/app_metadata.dart
             if ($LASTEXITCODE -eq 0) {
                 git -C $root commit -m "Bump app version to $major.$minor.$newPatch+$build" --no-verify
             }

@@ -41,6 +41,7 @@ $helpTab = Get-DocText 'lib/pages/help_page.dart'
 $service = Get-DocText 'lib/process/process_service.dart'
 $controller = Get-DocText 'lib/controllers/app_grab_controller.dart'
 $readme = Get-DocText 'README.md'
+$metadata = Get-DocText 'lib/app/app_metadata.dart'
 $short = Get-DocText 'store_listing/google_play_short_description.txt'
 $full = Get-DocText 'store_listing/google_play_full_description.txt'
 
@@ -119,6 +120,11 @@ Add-Check -name 'msix identity_name matches the Android applicationId' `
 Add-Check -name 'app_data_reporter package matches the Android applicationId' `
     -passed ($reportedPackage -eq $realPackage) `
     -detail "applicationId $realPackage, appPackageName $reportedPackage"
+$metadataVersionMatch = [regex]::Match($metadata, "(?m)^const\s+String\s+appVersion\s*=\s*'(?<value>[^']*)';")
+$metadataVersion = if ($metadataVersionMatch.Success) { $metadataVersionMatch.Groups['value'].Value } else { '<missing>' }
+Add-Check -name 'app_metadata appVersion matches pubspec.yaml' `
+    -passed ($metadataVersion -eq $versionName) `
+    -detail "pubspec $versionName, app_metadata $metadataVersion"
 Add-Check -name 'README version matches pubspec.yaml' `
     -passed ($readme -match [regex]::Escape("``$versionFull``")) `
     -detail "README should state version ``$versionFull``"
@@ -131,11 +137,13 @@ foreach ($relative in @(
         'lib/main.dart',
         'lib/app_grab_app.dart',
         'lib/app_grab_config.dart',
+        'lib/app/app_metadata.dart',
         'lib/controllers/app_grab_controller.dart',
         'lib/pages/app_page.dart',
         'lib/pages/help_page.dart',
         'lib/pages/information_page.dart',
         'lib/widgets/info_cards.dart',
+        'lib/widgets/privacy_policy_tab.dart',
         'lib/widgets/settings_dialog.dart',
         'lib/process/process_service.dart',
         'lib/process/process_step.dart',
@@ -152,6 +160,7 @@ foreach ($relative in @(
         'test/process_service_test.dart',
         'test/io_process_integration_test.dart',
         'test/widget_test.dart',
+        'test/privacy_policy_test.dart',
         'scripts/audit-docs.ps1'
     )) {
     $fileName = Split-Path -Leaf $relative

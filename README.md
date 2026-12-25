@@ -32,8 +32,9 @@ macOS, Android (APK + App Bundle), iOS, and Web.
 - **Manual** runs any single step on its own, on the same selected folders.
 - **Help** explains the workflow; **Information** shows the app version, the
   Contact link, the Responses fetch, and **Upload App Data**. Results and
-  progress are shown in the **Process** card on the App tab. **Privacy** opens
-  the privacy policy in the external browser and keeps the current tab.
+  progress are shown in the **Process** card on the App tab. **Privacy Policy**
+  displays the privacy policy text in-app (no network request). The dialog can
+  be closed to return to the app and leaves the current tab unchanged.
 
 App Grab copies files that already exist. It does not build projects, publish
 releases, or delete source artifacts. The only network upload is the small app
@@ -80,8 +81,11 @@ removes the destination itself and never touches unselected projects.
   output: `https://stefanronnkvist.com/appdata.csv`. See
   `assets/APPDATA_REPORTING.md`.
 - **Contact:** opens `https://stefanronnkvist.com/contact.php`.
-- **Privacy:** the Privacy tab opens `https://stefanronnkvist.com/appgrab_privacy.html`
-  in the external browser (it does not switch tabs).
+- **Privacy Policy:** the Privacy Policy tab opens an in-app dialog
+  (`showPrivacyPolicy(context)` in `lib/widgets/privacy_policy_tab.dart`) with
+  the policy text and an App information tile (programmer, package name,
+  version, date updated) built from `lib/app/app_metadata.dart`. It makes no
+  network request and does not switch tabs.
 - **Responses:** fetches and parses `https://stefanronnkvist.com/submissions.csv`.
 
 ## Project structure
@@ -89,8 +93,10 @@ removes the destination itself and never touches unselected projects.
 ```
 lib/
   main.dart                        Entry point (startup report + runApp) and re-exports
-  app_grab_app.dart                Root widget, theme, HomeShell (App/Help/Information/Privacy tabs)
+  app_grab_app.dart                Root widget, theme, HomeShell (App/Help/Information/Privacy Policy tabs)
   app_grab_config.dart             Settings model, defaults, Project Filter helpers
+  app/
+    app_metadata.dart              appDeveloper, appPackageName, appVersion (kept in step by bump-version), resolveBuildDate()
   controllers/
     app_grab_controller.dart       App state, step list, automatic/manual workflow, settings
   pages/
@@ -99,6 +105,7 @@ lib/
     information_page.dart          Information tab: About, Upload App Data, Contact, Responses
   widgets/
     info_cards.dart                InfoCard, BannerCard, KeyValueRow
+    privacy_policy_tab.dart        Privacy Policy dialog (privacyPolicySections, showPrivacyPolicy)
     settings_dialog.dart           Settings dialog (with Browse for base/destination)
   process/
     process_service.dart           All copy/clean/create operations
@@ -119,6 +126,7 @@ test/
   process_service_test.dart        ProcessService with in-memory storage
   io_process_integration_test.dart ProcessService on real temp folders
   widget_test.dart                 Main screen, filter, and manual-step smoke tests
+  privacy_policy_test.dart         Privacy Policy dialog sections + metadata tile
 store_listing/
   google_play_short_description.txt  Google Play short description
   google_play_full_description.txt   Google Play full description
@@ -179,4 +187,4 @@ VS Code tasks in `.vscode/tasks.json` wrap the common flows: version bump
 
 ## Version
 
-`0.1.62+63`
+`0.1.63+64`
