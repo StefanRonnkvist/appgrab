@@ -69,20 +69,19 @@ void main() {
         );
         await tester.pump();
 
-        final tabController = DefaultTabController.of(
-          tester.element(find.byType(TabBar)),
-        );
-        // Move to another tab first so the Privacy Policy tap must restore that
-        // tab rather than the initial one.
         await tester.tap(find.text('Help'));
         await tester.pumpAndSettle();
+        final tabController =
+            tester.widget<TabBarView>(find.byType(TabBarView)).controller!;
+        // Move to another tab first so the Privacy Policy tap must keep that
+        // tab rather than the initial one.
         expect(tabController.index, 1);
 
         expect(find.text('Privacy Policy'), findsOneWidget);
         await tester.tap(find.text('Privacy Policy'));
         await tester.pumpAndSettle();
 
-        // The tab bar label plus the dialog header.
+        // The navigation bar label plus the dialog header.
         expect(find.text('Privacy Policy'), findsNWidgets(2));
         expect(tabController.index, 1);
         for (final (heading, _) in privacyPolicySections) {

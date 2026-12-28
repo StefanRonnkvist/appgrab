@@ -20,7 +20,7 @@ Future<AppGrabConfig?> showSettingsDialog(
     'projectFilter': TextEditingController(text: current.projectFilter),
   };
 
-  Future<void> browse(String key, BuildContext dialogContext) async {
+  Future<void> browse(String key) async {
     try {
       final picked = await pickDirectory(
         initialDirectory: controllers[key]!.text.trim(),
@@ -47,14 +47,14 @@ Future<AppGrabConfig?> showSettingsDialog(
                   _folderField(
                     controllers['baseFolder']!,
                     'Base Folder',
-                    hint: r'G:\My Drive',
-                    onBrowse: () => browse('baseFolder', dialogContext),
+                    hint: AppGrabConfig.defaults.baseFolder,
+                    onBrowse: () => browse('baseFolder'),
                   ),
                   _folderField(
                     controllers['destinationFolder']!,
                     'Destination Folder',
-                    hint: r'G:\My Drive',
-                    onBrowse: () => browse('destinationFolder', dialogContext),
+                    hint: AppGrabConfig.defaults.destinationFolder,
+                    onBrowse: () => browse('destinationFolder'),
                   ),
                   _settingsField(
                     controllers['windowsOutput']!,

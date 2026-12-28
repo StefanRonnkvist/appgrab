@@ -183,7 +183,16 @@ function Copy-ArtifactWithAliases {
 
     $canonicalPath = Join-Path $TargetDirectory $CanonicalName
 
-    Copy-Item -Path $SourcePath -Destination $canonicalPath -Force
+    if ([string]::IsNullOrWhiteSpace($VersionedName)) {
+        $sourceFull = [System.IO.Path]::GetFullPath($SourcePath)
+        $canonicalFull = [System.IO.Path]::GetFullPath($canonicalPath)
+        if (-not [string]::Equals($sourceFull, $canonicalFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+            Copy-Item -Path $SourcePath -Destination $canonicalPath -Force
+        }
+    }
+    else {
+        Copy-Item -Path $SourcePath -Destination $canonicalPath -Force
+    }
 
     $versionedItem = $null
     if (-not [string]::IsNullOrWhiteSpace($VersionedName)) {

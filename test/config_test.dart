@@ -7,11 +7,7 @@ void main() {
     const config = AppGrabConfig(
       baseFolder: r'G:\Projects',
       destinationFolder: r'G:\Release',
-      windowsOutput: r'\build\windows\x64\runner\Release',
-      apkOutput: r'\build\app\outputs\apk\release\app-release.apk',
-      aabOutput: r'\build\app\outputs\bundle\release\app-release.aab',
-      webOutput: r'\build\web',
-      vscodeOutput: r'\.vscode',
+      projectFilter: 'app, other',
     );
 
     final restored = AppGrabConfig.fromPreferencesMap(
@@ -20,11 +16,35 @@ void main() {
 
     expect(restored.baseFolder, config.baseFolder);
     expect(restored.destinationFolder, config.destinationFolder);
-    expect(restored.windowsOutput, config.windowsOutput);
-    expect(restored.apkOutput, config.apkOutput);
-    expect(restored.aabOutput, config.aabOutput);
-    expect(restored.webOutput, config.webOutput);
-    expect(restored.vscodeOutput, config.vscodeOutput);
+    expect(restored.windowsOutput, AppGrabConfig.defaultWindowsOutput);
+    expect(restored.apkOutput, AppGrabConfig.defaultApkOutput);
+    expect(restored.aabOutput, AppGrabConfig.defaultAabOutput);
+    expect(restored.webOutput, AppGrabConfig.defaultWebOutput);
+    expect(restored.vscodeOutput, AppGrabConfig.defaultVscodeOutput);
+    expect(restored.projectFilter, 'app, other');
+  });
+
+  test('only base and destination are required; outputs default', () {
+    const config = AppGrabConfig(
+      baseFolder: r'G:\Projects',
+      destinationFolder: r'G:\Release',
+    );
+    expect(config.windowsOutput, AppGrabConfig.defaultWindowsOutput);
+    expect(config.apkOutput, AppGrabConfig.defaultApkOutput);
+    expect(config.aabOutput, AppGrabConfig.defaultAabOutput);
+    expect(config.webOutput, AppGrabConfig.defaultWebOutput);
+    expect(config.vscodeOutput, AppGrabConfig.defaultVscodeOutput);
+    expect(config.projectFilter, '');
+  });
+
+  test('old prefs without output keys still use defaults', () {
+    final restored = AppGrabConfig.fromPreferencesMap(<String, String>{
+      'baseFolder': r'G:\Projects',
+      'destinationFolder': r'G:\Release',
+      'windowsOutput': r'\build\windows\x64\runner\Release',
+    });
+    expect(restored.windowsOutput, AppGrabConfig.defaultWindowsOutput);
+    expect(restored.apkOutput, AppGrabConfig.defaultApkOutput);
   });
 
   test('missing values fall back to defaults', () {

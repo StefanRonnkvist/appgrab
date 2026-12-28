@@ -17,7 +17,8 @@ class HelpPage extends StatelessWidget {
           body:
               'App Grab copies existing release files into '
               '<destination>/<project>. It does not build projects, publish '
-              'releases, or delete source artifacts.',
+              'releases, or delete source artifacts. It is made for Flutter '
+              'projects, which build their outputs into fixed build/ folders.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -26,7 +27,7 @@ class HelpPage extends StatelessWidget {
           body:
               'Windows, macOS, Android, and iOS collect files from local '
               'folders. The web app runs the same UI but browsers cannot '
-              'read/write local folders.',
+              'read/write local folders, so the App tab shows a notice there.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -34,12 +35,18 @@ class HelpPage extends StatelessWidget {
           title: '1. Set paths in Settings',
           body:
               'Open Settings (top right) to set the Base Folder (the folder that '
-              'contains your projects), the Destination Folder, and the '
-              'project-relative output paths for Windows, APK, AAB, web, and '
-              'VS Code. Base and Destination have a Browse button. APK and AAB '
-              'entries are file paths; App Grab searches their parent folders. '
-              'The Windows output may be the Release folder or a file path '
-              'inside it. Settings are saved between sessions.',
+              'contains your projects) and the Destination Folder. Both have a '
+              'Browse button. Settings are saved between sessions.\n\n'
+              'Filenames are typed in the Settings dialog and are optional; '
+              'leave them empty to use the standard Flutter 3.x output paths:\n'
+              '- Windows EXE/MSIX Output: \\build\\windows\\x64\\runner\\Release '
+              '(folder)\n'
+              '- Android APK Output: '
+              '\\build\\app\\outputs\\apk\\release\\app-release.apk\n'
+              '- Android AAB Output: '
+              '\\build\\app\\outputs\\bundle\\release\\app-release.aab\n'
+              '- Web Output: \\build\\web\n'
+              '- VS Code Output: \\.vscode',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -58,7 +65,8 @@ class HelpPage extends StatelessWidget {
           title: '3. Build outputs first',
           body:
               'Build the Windows, Android, or web release outputs you need. '
-              'App Grab only collects files that already exist.',
+              'App Grab only collects files that already exist, so a missing '
+              'output is simply skipped.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -77,14 +85,24 @@ class HelpPage extends StatelessWidget {
           title: '5. Run Automatic or Manual',
           body:
               'Automatic > Proceed runs the full workflow on the selected '
-              'folders: create project folders, Windows (.exe/.msix/.dll) files, '
-              'Android .apk, .aab, web build, scripts/tool .ps1 files, '
-              'store_listing files, VS Code .json files, matching Play Store '
-              'icons, and empty-folder cleanup. A '
-              'missing output or failed step does not stop later steps. Manual '
-              'runs any one of the same steps on its own, also only for the '
-              'selected folders. With nothing selected, no step runs and the '
-              'Process card asks you to select folders.',
+              'folders: create project folders, copy Windows (.exe / .msix / '
+              '.dll), Android .apk, Android .aab, web build contents, direct '
+              '.ps1 files from scripts and tool, store_listing files, VS Code '
+              '.json files, matching Play Store icons, and empty-folder '
+              'cleanup. A missing output or failed step does not stop later '
+              'steps.\n\n'
+              'Manual runs any one of the same steps on its own, also only for '
+              'the selected folders (Create Project Folders is listed last in '
+              'Manual, first in Automatic). With nothing selected, no step runs '
+              'and the Process card asks you to select folders.',
+        ),
+        SizedBox(height: 12),
+        InfoCard(
+          icon: Icons.history,
+          title: 'Process card',
+          body:
+              'The Process card at the bottom of the App tab shows the current '
+              'status and a timestamped log of each step and copied file.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -93,10 +111,16 @@ class HelpPage extends StatelessWidget {
           body:
               'Windows (.exe, .msix, .dll), APK, and AAB files are flattened '
               'into <destination>/<project>. Web build contents go to '
-              '<project>/web, store_listing to <project>/store_listing, and '
-              '.vscode to <project>/.vscode with their structure kept. Only '
-              'direct .ps1 files in scripts and tool are copied; nested files '
-              'are skipped. Only .json files inside .vscode are copied.',
+              '<project>/web, store_listing to <project>/store_listing (keeping '
+              'its structure), and .vscode to <project>/.vscode. Only direct '
+              '.ps1 files in scripts and tool are copied (nested files are '
+              'skipped); only direct .json files in store_listing are copied by '
+              'the script step; and only .json files inside .vscode are '
+              'copied.\n\n'
+              'APK and AAB settings are file paths; App Grab searches their '
+              'parent folders. The Windows output may be the Release folder or '
+              'a file path inside it; the folder is searched recursively either '
+              'way.',
         ),
         SizedBox(height: 12),
         InfoCard(
@@ -106,7 +130,7 @@ class HelpPage extends StatelessWidget {
               'A sibling folder whose name contains -icons or -incons (an '
               'immediate subfolder of the Base Folder) can provide '
               'android/play-store/512x512.png. Its matching project must be '
-              'selected and have build/web. The icon is copied into the source '
+              'selected and have build/web. The icon is written into the source '
               'web build and the destination web folder. Unselected projects '
               'are left untouched.',
         ),
@@ -130,14 +154,15 @@ class HelpPage extends StatelessWidget {
           title: 'Internet features',
           body:
               'At startup the app posts its app name, package name, developer '
-              'name, and build date to stefanronnkvist.com. On the Information '
+              'name, and build date to stefanronnkvist.com; the report never '
+              'blocks startup and is skipped when offline. On the Information '
               'tab, Upload App Data sends the same details again, Contact opens '
-              'the support form, and Responses fetches this app\'s submissions '
-              'from stefanronnkvist.com. The Privacy Policy tab displays the '
-              'privacy policy text in-app (no network request): the dialog can '
-              'be closed with its close button to return to the app, and '
-              'leaves the current tab unchanged. File collection works '
-              'offline.',
+              'the support form (contact.php), and Responses fetches '
+              'submissions.csv from stefanronnkvist.com. The Privacy Policy tab '
+              'is an action, not a page: it opens the policy text in a dialog '
+              'over the current tab (no network request), and its close button '
+              'returns to the app with the current tab unchanged. File '
+              'collection works offline.',
         ),
       ],
     );

@@ -100,6 +100,9 @@ $realPackage = $realPackage.Groups['value'].Value
 
 # Top-level navigation tabs, read from the NavigationDestination labels.
 $tabLabels = @(Get-QuotedValues $shell "NavigationDestination\([\s\S]*?label:\s*'(?<value>[^']+)'")
+if ($tabLabels.Count -eq 0) {
+    throw 'Could not read any navigation tab labels from lib/app_grab_app.dart'
+}
 
 # Every Help card title.
 $helpTitles = @(Get-QuotedValues $helpTab "title:\s*'(?<value>[^']+)'")
@@ -161,7 +164,10 @@ foreach ($relative in @(
         'test/io_process_integration_test.dart',
         'test/widget_test.dart',
         'test/privacy_policy_test.dart',
-        'scripts/audit-docs.ps1'
+        'scripts/audit-docs.ps1',
+        'store_listing/google_play_short_description.txt',
+        'store_listing/google_play_full_description.txt',
+        'assets/APPDATA_REPORTING.md'
     )) {
     $fileName = Split-Path -Leaf $relative
     if (-not (Test-Path -LiteralPath (Join-Root $relative)) -or $readme -notmatch [regex]::Escape($fileName)) {
@@ -200,6 +206,7 @@ foreach ($title in @(
         '4. Select folders on the App tab',
         '5. Run Automatic or Manual',
         'Destination layout',
+        'Process card',
         'Play Store icons',
         'File safety and progress',
         'Internet features'

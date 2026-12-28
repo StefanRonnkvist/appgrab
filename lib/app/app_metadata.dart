@@ -14,7 +14,7 @@ const String appPackageName = 'com.stefanronnkvist.free.appgrab';
 
 /// Version as published (keep in sync with `pubspec.yaml` `version:` x.y.z+n;
 /// maintained by `scripts/bump-version.ps1`).
-const String appVersion = '0.1.67';
+const String appVersion = '0.1.68';
 
 /// Date the binary was produced, YYYY-MM-DD.
 ///

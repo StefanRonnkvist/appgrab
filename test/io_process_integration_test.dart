@@ -33,11 +33,6 @@ void main() {
     config = AppGrabConfig(
       baseFolder: base,
       destinationFolder: dest,
-      windowsOutput: AppGrabConfig.defaultWindowsOutput,
-      apkOutput: AppGrabConfig.defaultApkOutput,
-      aabOutput: AppGrabConfig.defaultAabOutput,
-      webOutput: AppGrabConfig.defaultWebOutput,
-      vscodeOutput: AppGrabConfig.defaultVscodeOutput,
     );
     progress = <String>[];
     service = ProcessService(IoDirectoryStorage(), progress.add);

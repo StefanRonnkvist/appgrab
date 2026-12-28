@@ -2,11 +2,11 @@ class AppGrabConfig {
   const AppGrabConfig({
     required this.baseFolder,
     required this.destinationFolder,
-    required this.windowsOutput,
-    required this.apkOutput,
-    required this.aabOutput,
-    required this.webOutput,
-    required this.vscodeOutput,
+    this.windowsOutput = defaultWindowsOutput,
+    this.apkOutput = defaultApkOutput,
+    this.aabOutput = defaultAabOutput,
+    this.webOutput = defaultWebOutput,
+    this.vscodeOutput = defaultVscodeOutput,
     this.projectFilter = '',
   });
 
@@ -34,11 +34,6 @@ class AppGrabConfig {
   static const AppGrabConfig defaults = AppGrabConfig(
     baseFolder: r'G:\My Drive',
     destinationFolder: r'G:\My Drive',
-    windowsOutput: defaultWindowsOutput,
-    apkOutput: defaultApkOutput,
-    aabOutput: defaultAabOutput,
-    webOutput: defaultWebOutput,
-    vscodeOutput: defaultVscodeOutput,
   );
 
   AppGrabConfig copyWith({

@@ -69,18 +69,37 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
-  /// Tab labels in display order. The index of 'Privacy Policy' is an action,
-  /// not a page: it opens the in-app policy dialog instead of switching to a
-  /// page (its TabBarView child is an empty placeholder).
-  static const List<String> _tabLabels = <String>[
-    'App',
-    'Help',
-    'Information',
-    'Privacy Policy',
+class _HomeShellState extends State<HomeShell>
+    with SingleTickerProviderStateMixin {
+  /// Stable identifiers used by tests and the documentation audit. Each is a
+  /// [NavigationDestination] whose label is the tab name.
+  static const String _appTab = 'Tab:App';
+  static const String _helpTab = 'Tab:Help';
+  static const String _informationTab = 'Tab:Information';
+  static const String _privacyTab = 'Tab:Privacy Policy';
+
+  /// Tab identifiers in display order. The last index (Privacy Policy) is an
+  /// action, not a page: its tap opens the in-app policy dialog instead of
+  /// switching to a page (its TabBarView child is an empty placeholder).
+  static const List<String> _tabKeys = <String>[
+    _appTab,
+    _helpTab,
+    _informationTab,
+    _privacyTab,
   ];
 
-  static final int _privacyTabIndex = _tabLabels.indexOf('Privacy Policy');
+  static const int _privacyTabIndex = 3;
+
+  late final TabController _tabController = TabController(
+    length: _tabKeys.length,
+    vsync: this,
+  );
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -90,60 +109,72 @@ class _HomeShellState extends State<HomeShell> {
       const InformationPage(),
       const SizedBox.shrink(),
     ];
-    return DefaultTabController(
-      length: _tabLabels.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text(appTitle),
-          actions: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: TextButton.icon(
-                onPressed: () => _showSettingsDialog(context),
-                icon: const Icon(Icons.settings),
-                label: const Text('Settings'),
-              ),
-            ),
-          ],
-          bottom: PreferredSize(
-            // AppBar.bottom needs a PreferredSizeWidget; a Builder returns a
-            // plain Widget. TabBar is kTextTabBarHeight tall for text tabs.
-            preferredSize: const Size.fromHeight(kTextTabBarHeight),
-            child: Builder(
-              builder: (BuildContext context) {
-                final controller = DefaultTabController.of(context);
-                return TabBar(
-                  onTap: (int i) => _onTabTapped(i, controller),
-                  tabs: _tabLabels
-                      .map((String label) => Tab(text: label))
-                      .toList(growable: false),
-                );
-              },
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(appTitle),
+        actions: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: TextButton.icon(
+              onPressed: () => _showSettingsDialog(context),
+              icon: const Icon(Icons.settings),
+              label: const Text('Settings'),
             ),
           ),
-        ),
-        // Swiping between tabs is disabled; tabs change only via the TabBar.
-        body: TabBarView(
-          physics: const NeverScrollableScrollPhysics(),
-          children: pages,
-        ),
+        ],
+      ),
+      // Swiping between tabs is disabled; tabs change only via the
+      // NavigationBar.
+      body: TabBarView(
+        controller: _tabController,
+        physics: const NeverScrollableScrollPhysics(),
+        children: pages,
+      ),
+      bottomNavigationBar: AnimatedBuilder(
+        animation: _tabController,
+        builder: (BuildContext context, Widget? child) {
+          return NavigationBar(
+            selectedIndex: _tabController.index,
+            onDestinationSelected: _onTabTapped,
+            destinations: const <Widget>[
+              NavigationDestination(
+                key: ValueKey<String>(_appTab),
+                icon: Icon(Icons.playlist_add_check),
+                label: 'App',
+              ),
+              NavigationDestination(
+                key: ValueKey<String>(_helpTab),
+                icon: Icon(Icons.help_outline),
+                label: 'Help',
+              ),
+              NavigationDestination(
+                key: ValueKey<String>(_informationTab),
+                icon: Icon(Icons.info_outline),
+                label: 'Information',
+              ),
+              NavigationDestination(
+                key: ValueKey<String>(_privacyTab),
+                icon: Icon(Icons.privacy_tip_outlined),
+                label: 'Privacy Policy',
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  void _onTabTapped(int index, TabController controller) {
+  void _onTabTapped(int index) {
     if (index == _privacyTabIndex) {
-      // Privacy Policy is an action, not a page: switch back to the current
-      // tab and open the policy dialog over it. The TabBar already called
-      // animateTo(index) before onTap, so restore the previous tab.
-      controller.index = controller.previousIndex;
+      // Privacy Policy is an action, not a page: keep the current tab and
+      // open the policy dialog over it.
       _openPrivacyPolicy();
+      return;
     }
+    _tabController.index = index;
   }
 
   void _openPrivacyPolicy() {
-    // _HomeShellState's context sits above the TabBar's Builder but below the
-    // MaterialApp's Navigator, so showDialog finds it.
     showPrivacyPolicy(context);
   }
 

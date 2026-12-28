@@ -115,11 +115,6 @@ void main() {
   final config = AppGrabConfig(
     baseFolder: 'base',
     destinationFolder: 'dest',
-    windowsOutput: AppGrabConfig.defaultWindowsOutput,
-    apkOutput: AppGrabConfig.defaultApkOutput,
-    aabOutput: AppGrabConfig.defaultAabOutput,
-    webOutput: AppGrabConfig.defaultWebOutput,
-    vscodeOutput: AppGrabConfig.defaultVscodeOutput,
   );
 
   test('copyApk flattens matching files into the project folder', () async {

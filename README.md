@@ -6,17 +6,23 @@ macOS, Android (APK + App Bundle), iOS, and Web.
 
 ## What it does
 
-- **Settings** persist a base folder, destination folder, the
-  project-relative output paths for Windows, APK, AAB, web, and `.vscode`, and
-  an optional **Project Filter** (space/comma separated names). When set, only
-  project folders whose names contain one of the terms are listed. Base Folder
-  and Destination Folder have a **Browse** button.
+- **Settings** persist a base folder, destination folder, the optional
+  **Project Filter** (space/comma separated names), and the project-relative
+  output paths for Windows, APK, AAB, web, and `.vscode`. Only Base Folder and
+  Destination Folder have a **Browse** button; the output paths can be edited
+  in the same dialog and default to the standard Flutter 3.x locations (leave a
+  field empty to use its default):
+  `\build\windows\x64\runner\Release`,
+  `\build\app\outputs\apk\release\app-release.apk`,
+  `\build\app\outputs\bundle\release\app-release.aab`, `\build\web`, `\.vscode`.
+  When the Project Filter is set, only project folders whose names contain one
+  of the terms are listed.
 - **Folders** (a card on the App tab) lists the immediate subfolders of the
   base folder (filtered when a Project Filter is set); tick the projects to
   process, or use Select All / Clear.
 - **Only the selected folders are processed**, in Automatic and Manual alike.
-  With nothing selected, no step runs and the Process card asks you to select
-  folders.
+  With nothing selected, no step runs and the step reports that no folders are
+  selected.
 - **Automatic > Proceed** runs the full workflow on the selected folders:
   1. Create `<destination>/<project>` folders
   2. Windows `.exe`, `.msix`, `.dll` (flattened)
@@ -29,12 +35,17 @@ macOS, Android (APK + App Bundle), iOS, and Web.
   8. `.vscode` JSON files recursively (structure kept)
   9. Play Store icon → web build (see below)
   10. Remove empty subfolders in the selected destination project folders
-- **Manual** runs any single step on its own, on the same selected folders.
-- **Help** explains the workflow; **Information** shows the app version, the
-  Contact link, the Responses fetch, and **Upload App Data**. Results and
-  progress are shown in the **Process** card on the App tab. **Privacy Policy**
-  displays the privacy policy text in-app (no network request). The dialog can
-  be closed to return to the app and leaves the current tab unchanged.
+- **Manual** runs any single step on its own, on the same selected folders
+  (Create Project Folders is listed last in Manual, first in Automatic).
+- **Tabs** (bottom navigation bar; swiping is disabled):
+  - **App** – path summary, Folders, Automatic/Manual, and the **Process** card
+    with status and a timestamped log.
+  - **Help** – explains the workflow in plain language.
+  - **Information** – About (app version), **Upload App Data**, **Contact**,
+    and **Responses**.
+  - **Privacy Policy** – an action, not a page: it opens the policy text in an
+    in-app dialog (no network request) over the current tab and leaves the
+    current tab unchanged when closed.
 
 App Grab copies files that already exist. It does not build projects, publish
 releases, or delete source artifacts. The only network upload is the small app
@@ -60,10 +71,10 @@ same-path destination files, and flattened duplicate names overwrite one
 another.
 
 **Play Store icons:** a sibling folder whose name contains `-icons` (or legacy
-`-incons`) can provide `android/play-store/512x512.png`. Only immediate subfolders
-of the base folder are considered. The matching project must be selected and
-have `build/web`. The step writes the icon into the source web build and the
-destination web folder; unselected projects are left untouched.
+`-incons`) can provide `android/play-store/512x512.png`. Only immediate
+subfolders of the base folder are considered. The matching project must be
+selected and have `build/web`. The step writes the icon into the source web
+build and the destination web folder; unselected projects are left untouched.
 
 **Clean Folders** only removes empty subfolders inside the destination project
 folders of the selected projects (including an empty project folder). It never
@@ -92,26 +103,27 @@ removes the destination itself and never touches unselected projects.
 
 ```
 lib/
-  main.dart                        Entry point (startup report + runApp) and re-exports
-  app_grab_app.dart                Root widget, theme, HomeShell (App/Help/Information/Privacy Policy tabs)
-  app_grab_config.dart             Settings model, defaults, Project Filter helpers
+  main.dart                        Entry point (startup report + runApp)
+  app_grab_app.dart                AppGrabRoot, theme, HomeShell (bottom NavigationBar:
+                                   App / Help / Information / Privacy Policy), controller scope
+  app_grab_config.dart             Settings model, default output paths, Project Filter helpers
   app/
     app_metadata.dart              appDeveloper, appPackageName, appVersion (kept in step by bump-version), resolveBuildDate()
   controllers/
     app_grab_controller.dart       App state, step list, automatic/manual workflow, settings
   pages/
-    app_page.dart                  App tab: path summary, folders, automatic/manual, log
+    app_page.dart                  App tab: path summary, folders, automatic/manual, process log
     help_page.dart                 Help tab
     information_page.dart          Information tab: About, Upload App Data, Contact, Responses
   widgets/
     info_cards.dart                InfoCard, BannerCard, KeyValueRow
     privacy_policy_tab.dart        Privacy Policy dialog (privacyPolicySections, showPrivacyPolicy)
-    settings_dialog.dart           Settings dialog (with Browse for base/destination)
+    settings_dialog.dart           Settings dialog (Browse for base/destination; typed output paths)
   process/
     process_service.dart           All copy/clean/create operations
     process_step.dart              One named step (label, icon, action)
   services/
-    app_data_reporter.dart         Startup report POST
+    app_data_reporter.dart         Startup report POST, Upload App Data, appdata CSV fetch
     support_service.dart           Contact + Responses CSV
   storage/
     directory_storage.dart         DirectoryStorage interface + path helpers
@@ -122,7 +134,7 @@ lib/
     settings_store.dart            SharedPreferences persistence
 test/
   app_data_reporter_test.dart      Startup report payload + failure handling
-  config_test.dart                 Settings persistence + Project Filter helpers
+  config_test.dart                 Settings persistence, defaults, Project Filter helpers
   process_service_test.dart        ProcessService with in-memory storage
   io_process_integration_test.dart ProcessService on real temp folders
   widget_test.dart                 Main screen, filter, and manual-step smoke tests
@@ -130,12 +142,17 @@ test/
 store_listing/
   google_play_short_description.txt  Google Play short description
   google_play_full_description.txt   Google Play full description
-scripts/                           Build, version, audit, and git helper scripts
-tool/                              Extra build and dependency helper scripts
+assets/
+  play_store_512.png               App icon (also the MSIX logo)
+  APPDATA_REPORTING.md             Startup report handoff/contract doc
+scripts/                           Build, version bump, docs audit, and git helper scripts
+tool/                              Android release build, preference helpers, icon maker
+.vscode/                           Launch config and tasks (version bump, release builds, docs audit)
 ```
 
-`lib/main.dart` re-exports the public widgets and controller so tests and other
-files can keep importing `package:appgrab/main.dart`.
+Tests import the app through `package:appgrab/main.dart`,
+`package:appgrab/storage/directory_storage.dart`, and
+`package:appgrab/widgets/privacy_policy_tab.dart`.
 
 ## Build
 
@@ -143,6 +160,7 @@ files can keep importing `package:appgrab/main.dart`.
 flutter pub get
 flutter analyze
 flutter test
+powershell -ExecutionPolicy Bypass -File scripts/audit-docs.ps1
 
 flutter build apk --release
 flutter build appbundle --release
@@ -170,8 +188,9 @@ Build outputs:
 - `build\web\`
 
 VS Code tasks in `.vscode/tasks.json` wrap the common flows: version bump
-(`scripts/bump-version.ps1`), release builds, and the docs audit
-(`scripts/audit-docs.ps1`).
+(`scripts/bump-version.ps1`), release builds, the "Google Store" pipeline, and
+the docs audit (`scripts/audit-docs.ps1`), which checks README.md, the Help
+tab, and `store_listing/` against the app source.
 
 ## Platform notes
 
@@ -187,4 +206,4 @@ VS Code tasks in `.vscode/tasks.json` wrap the common flows: version bump
 
 ## Version
 
-`0.1.67+68`
+`0.1.68+69`
