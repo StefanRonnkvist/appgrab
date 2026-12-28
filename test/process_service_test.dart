@@ -223,12 +223,12 @@ void main() {
   test('copyPlayStoreIconsToWeb skips unselected projects', () async {
     final storage = _MemoryStorage();
     storage.addFile(
-      'base/alpha-icons/android/play_store_512.png',
+      'base/alpha-icons/android/play-store/512x512.png',
       'icon-a',
     );
     storage.addFile('base/alpha/build/web/index.html', '<html>');
     storage.addFile(
-      'base/beta-icons/android/play_store_512.png',
+      'base/beta-icons/android/play-store/512x512.png',
       'icon-b',
     );
     storage.addFile('base/beta/build/web/index.html', '<html>');
@@ -240,8 +240,8 @@ void main() {
     );
 
     expect(result, 'Copied 1 Play Store icon(s) to web folder(s).');
-    expect(storage.hasFile('dest/alpha/web/play_store_512.png'), isTrue);
-    expect(storage.hasFile('dest/beta/web/play_store_512.png'), isFalse);
-    expect(storage.hasFile('base/beta/build/web/play_store_512.png'), isFalse);
+    expect(storage.hasFile('dest/alpha/web/512x512.png'), isTrue);
+    expect(storage.hasFile('dest/beta/web/512x512.png'), isFalse);
+    expect(storage.hasFile('base/beta/build/web/512x512.png'), isFalse);
   });
 }

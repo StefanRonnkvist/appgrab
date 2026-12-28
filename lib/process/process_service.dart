@@ -175,7 +175,7 @@ class ProcessService {
   }
 
   /// Scans the base folder for sibling `*-icons` / `*-incons` folders that
-  /// provide `android/play_store_512.png`, then copies the icon into the
+  /// provide `android/play-store/512x512.png`, then copies the icon into the
   /// matching project's web build and destination web folder.
   Future<String> copyPlayStoreIconsToWeb(
     AppGrabConfig config,
@@ -204,7 +204,8 @@ class ProcessService {
         config.baseFolder,
         relative,
         'android',
-        'play_store_512.png',
+        'play-store',
+        '512x512.png',
       );
       if (!await storage.exists(iconPath)) {
         continue;
@@ -217,13 +218,13 @@ class ProcessService {
       if (!await storage.exists(webDir)) {
         continue;
       }
-      await storage.copyFile(iconPath, p.join(webDir, 'play_store_512.png'));
+      await storage.copyFile(iconPath, p.join(webDir, '512x512.png'));
       await storage.copyFile(
         iconPath,
-        p.join(config.destinationFolder, project, 'web', 'play_store_512.png'),
+        p.join(config.destinationFolder, project, 'web', '512x512.png'),
       );
       copied++;
-      onProgress('Copied play_store_512.png to $project');
+      onProgress('Copied 512x512.png to $project');
     }
     if (copied == 0) {
       return 'No matching Play Store icons and web folders found.';

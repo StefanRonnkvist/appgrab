@@ -105,7 +105,7 @@ class HelpPage extends StatelessWidget {
           body:
               'A sibling folder whose name contains -icons or -incons (an '
               'immediate subfolder of the Base Folder) can provide '
-              'android/play_store_512.png. Its matching project must be '
+              'android/play-store/512x512.png. Its matching project must be '
               'selected and have build/web. The icon is copied into the source '
               'web build and the destination web folder. Unselected projects '
               'are left untouched.',

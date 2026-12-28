@@ -60,7 +60,7 @@ same-path destination files, and flattened duplicate names overwrite one
 another.
 
 **Play Store icons:** a sibling folder whose name contains `-icons` (or legacy
-`-incons`) can provide `android/play_store_512.png`. Only immediate subfolders
+`-incons`) can provide `android/play-store/512x512.png`. Only immediate subfolders
 of the base folder are considered. The matching project must be selected and
 have `build/web`. The step writes the icon into the source web build and the
 destination web folder; unselected projects are left untouched.
@@ -187,4 +187,4 @@ VS Code tasks in `.vscode/tasks.json` wrap the common flows: version bump
 
 ## Version
 
-`0.1.64+65`
+`0.1.65+66`

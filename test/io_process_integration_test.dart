@@ -72,7 +72,7 @@ void main() {
 
     // Sibling icon folder for demo (project must have build/web).
     writeFile(
-      p.join(base, 'demo-icons', 'android', 'play_store_512.png'),
+      p.join(base, 'demo-icons', 'android', 'play-store', '512x512.png'),
       'icon',
     );
   });
@@ -121,13 +121,13 @@ void main() {
       // Web build keeps structure and receives the Play Store icon.
       expect(read('demo/web/index.html'), '<html>');
       expect(read('demo/web/assets/app.js'), 'js');
-      expect(read('demo/web/play_store_512.png'), 'icon');
+      expect(read('demo/web/512x512.png'), 'icon');
       expect(read('other/web/index.html'), '<html2>');
-      expect(has('other/web/play_store_512.png'), isFalse);
+      expect(has('other/web/512x512.png'), isFalse);
 
       // Icon is also written into the source web build.
       expect(
-        File(p.join(base, 'demo', 'build', 'web', 'play_store_512.png'))
+        File(p.join(base, 'demo', 'build', 'web', '512x512.png'))
             .readAsStringSync(),
         'icon',
       );
@@ -209,11 +209,11 @@ void main() {
       bool has(String relative) => File(p.join(dest, relative)).existsSync();
       expect(has('demo/app-release.apk'), isTrue);
       expect(has('demo/web/index.html'), isTrue);
-      expect(has('demo/web/play_store_512.png'), isTrue);
+      expect(has('demo/web/512x512.png'), isTrue);
       // `other` was not selected: nothing is created or copied for it.
       expect(Directory(p.join(dest, 'other')).existsSync(), isFalse);
       expect(has('other/app-release.apk'), isFalse);
-      expect(has('other/web/play_store_512.png'), isFalse);
+      expect(has('other/web/512x512.png'), isFalse);
     },
   );
 
