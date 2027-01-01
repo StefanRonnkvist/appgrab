@@ -1,1 +1,1 @@
-Collect Flutter release files, web builds, store listings, and app icons in one place. Each app folder can hold its own store_listing text documents and sits next to its matching app icons folder in the same upper folder.
+Collect Flutter release files into one organized destination.

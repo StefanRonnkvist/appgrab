@@ -1,10 +1,10 @@
 name: appgrab
-description: "Collect Flutter release files (Windows EXE/MSIX, Android APK/AAB, web build, store listing, scripts, VS Code JSON, Play Store icons) from selected projects into one destination folder."
+description: "Collect Flutter release files (Windows, Android, web, store listing, scripts, VS Code files, and Play Store icons) into organized project folders."
 publish_to: 'none'
 
 # Version name + build number. The MSIX version is msix_version below.
 # Keep msix_version in step with the version name (x.y.z -> x.y.z.0).
-version: 0.1.71+72
+version: 0.1.72+73
 
 environment:
   sdk: ^3.14.3
@@ -40,7 +40,7 @@ msix_config:
   identity_name: com.stefanronnkvist.free.appgrab
   publisher: CN=Msix Testing, O=Msix Testing Corporation, S=Some-State, C=US
   publisher_display_name: Stefan Ronnkvist
-  msix_version: 0.1.71.0
+  msix_version: 0.1.72.0
   logo_path: assets/play_store_512.png
   description: Collect Flutter release files (Windows, Android, web, store listing) into one destination folder.
   languages: en-us

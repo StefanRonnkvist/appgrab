@@ -177,15 +177,15 @@ class ProcessService {
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
-    final adapter = normalizeRelativePath(
+    final relativeVscode = normalizeRelativePath(
       config.vscodeOutput,
       fallback: AppGrabConfig.defaultVscodeOutput,
     );
     var copied = 0;
     for (final project in projects) {
       copied += await _copyTree(
-        sourceDir: p.join(config.baseFolder, project, adapter),
-        targetDir: p.join(config.destinationFolder, project, adapter),
+        sourceDir: p.join(config.baseFolder, project, relativeVscode),
+        targetDir: p.join(config.destinationFolder, project, relativeVscode),
         accept: (relative) => hasExtension(relative, '.json'),
       );
     }
@@ -382,20 +382,18 @@ class ProcessService {
   ///
   /// The configured path may be a folder (Windows output: `.../Release`) or a
   /// file (APK/AAB: `.../app-release.apk`). When the path itself is a folder it
-  /// is searched recursively; when it is a file (or missing) its parent folder
-  /// is searched instead. Returns `null` when neither exists.
+  /// is searched recursively when it has no extension; otherwise its parent
+  /// folder is searched. Missing paths also fall back to their parent folder.
+  /// Returns `null` when neither exists.
   Future<String?> _resolveSourceFolder(String path) async {
     final normalized = p.normalize(path);
+    final hasExtension = p.extension(normalized).isNotEmpty;
     if (await storage.exists(normalized)) {
-      // The Windows output path is a folder, but in this case there are no
-      // folders to enumerate; its parent still holds the release files.
-      if (p.extension(normalized).isEmpty) {
+      if (!hasExtension) {
         final files = await storage.listFilesRecursive(normalized);
         if (files.isNotEmpty) {
           return normalized;
         }
-        final parent = p.dirname(normalized);
-        return await storage.exists(parent) ? parent : null;
       }
       final parent = p.dirname(normalized);
       return await storage.exists(parent) ? parent : null;
