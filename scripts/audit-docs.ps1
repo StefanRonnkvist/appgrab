@@ -87,6 +87,13 @@ if (-not $msixIdentity.Success) {
 }
 $msixIdentity = $msixIdentity.Groups['value'].Value
 
+$msixPublisher = [regex]::Match($pubspec, '(?m)^\s*publisher:\s*(?<value>[^#]+?)\s*$')
+if (-not $msixPublisher.Success) {
+    throw 'Could not read msix publisher from pubspec.yaml'
+}
+# The msix package writes the value as-is; strip the quotes YAML uses when the CN has commas.
+$msixPublisher = $msixPublisher.Groups['value'].Value.Trim().Trim('"', "'")
+
 # The real applicationId is what ships, so the reported package name must match.
 $gradleText = @(
     Get-ChildItem -Path (Join-Root 'android\app') -Filter 'build.gradle*' -File -ErrorAction SilentlyContinue |
@@ -117,9 +124,15 @@ $expectedMsix = "$versionName.0"
 Add-Check -name 'msix_version matches pubspec version' `
     -passed ($msixVersion -eq $expectedMsix) `
     -detail "pubspec $versionName, msix_version $msixVersion"
-Add-Check -name 'msix identity_name matches the Android applicationId' `
-    -passed ($msixIdentity -eq $realPackage) `
-    -detail "applicationId $realPackage, identity_name $msixIdentity"
+# A Microsoft Store (--store) MSIX must carry the Partner Center identity, which is
+# NOT the Android applicationId. The 55452 prefix is the publisher account id used by
+# every App Grab store submission; the placeholder identity is rejected on upload.
+Add-Check -name 'msix identity_name is the Partner Center identity' `
+    -passed ($msixIdentity -eq '55452StefanGustafRonnkvis.AppGrab') `
+    -detail "identity_name $msixIdentity (expected 55452StefanGustafRonnkvis.AppGrab, not $realPackage)"
+Add-Check -name 'msix publisher is the Partner Center publisher' `
+    -passed ($msixPublisher -eq 'CN=D86EECB8-9833-4146-BF0B-94BAB034D0E9') `
+    -detail "publisher $msixPublisher (expected CN=D86EECB8-9833-4146-BF0B-94BAB034D0E9)"
 Add-Check -name 'app_data_reporter package matches the Android applicationId' `
     -passed ($reportedPackage -eq $realPackage) `
     -detail "applicationId $realPackage, appPackageName $reportedPackage"

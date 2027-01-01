@@ -189,12 +189,19 @@ Android release builds are signed with the keystore configured in
 `android/key.properties` (`storeFile` uses forward slashes). Keep
 `key.properties` and the keystore out of version control.
 
+The MSIX store build (`dart run msix:create --store`) must carry the Partner
+Center identity, not the Android applicationId: `identity_name`
+`55452StefanGustafRonnkvis.AppGrab` and `publisher`
+`CN=D86EECB8-9833-4146-BF0B-94BAB034D0E9`. The Store rejects any other name
+(and the `Msix Testing` certificate publisher) with "Invalid package identity
+name / publisher name". The docs audit checks these two values.
+
 Build outputs:
 
 - `build\app\outputs\flutter-apk\app-release.apk`
 - `build\app\outputs\bundle\release\app-release.aab`
 - `build\windows\x64\runner\Release\`
-- `build\windows\x64\runner\Release\App Grab.msix`
+- `build\windows\x64\runner\Release\appgrab.msix`
 - `build\macos\Build\Products\Release\App Grab.app`
 - `build\ios\iphoneos\Runner.app`
 - `build\web\`
@@ -218,4 +225,4 @@ tab, and `store_listing/` against the app source.
 
 ## Version
 
-`0.1.72+73`
+`0.1.73+74`
