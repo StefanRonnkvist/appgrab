@@ -10,7 +10,15 @@ Collect:
 - Store listing folders and their nested files
 - Direct PowerShell (.ps1) files from each project's scripts and tool folders, plus direct JSON files from store_listing
 - VS Code JSON files with their folder structure preserved
-- Matching Play Store icons (512x512.png from sibling -icons or -incons folders) into each project's web build and destination web folder
+- Matching Play Store icons into each project's web build and destination web folder. The app icons folder must start with the same name as the app and sit in the same upper folder as the app (for example, MyApp and MyApp-icons side by side); by default a `-icons` folder delivers `android/play-store/512x512.png`.
+- A `store_listing` folder inside each app folder, with text documents describing the app (for example, short and full Play Store descriptions).
+
+Folders and files expected inside each project folder:
+
+- The app folder itself, e.g. `MyApp`.
+- A sibling app icons folder whose name starts with the same name as the app and sits in the same upper folder as the app, e.g. `MyApp-icons`.
+- `store_listing` inside the app folder, containing text documents describing the app (such as `google_play_short_description.txt` and `google_play_full_description.txt`).
+- The `scripts`, `tool`, and `.vscode` folders inside the app folder (these names can be changed in Settings).
 
 Set the Base Folder and Destination Folder in Settings (both have a Browse button) and, if your projects use different locations, the output paths for Windows, APK, AAB, web, and VS Code. Empty output fields use the standard Flutter build paths. Settings are saved between sessions.
 

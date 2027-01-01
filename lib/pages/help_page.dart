@@ -133,8 +133,9 @@ class HelpPage extends StatelessWidget {
               'Enable Copy Play Store icons in Settings to include this step in '
               'the Automatic workflow; turn it off to skip the step (the manual '
               'Copy Play Store Icons to Web button is shown only when enabled). '
-              'A sibling folder whose name ends with the Icon Folder Suffix '
-              '(default -icons, e.g. myapp-icons for project myapp) can provide '
+              'The app icons folder must start with the same folder name as the '
+              'app and be in the same upper folder as the app '
+              '(e.g. myapp and myapp-icons side by side). It can provide '
               'the Icon Source Path (default '
               '\\android\\play-store\\512x512.png). Its matching project must be '
               'selected and have build/web. The icon is written as the Icon File '
@@ -142,6 +143,18 @@ class HelpPage extends StatelessWidget {
               'inside the Web Build Subfolder) and the destination web folder '
               '(Destination Web Subfolder, default \\web). Unselected projects are '
               'left untouched.',
+        ),
+        SizedBox(height: 12),
+        InfoCard(
+          icon: Icons.description_outlined,
+          title: 'Store listing folder',
+          body:
+              'A store_listing folder should be created inside each app folder '
+              'and contain text documents that describe the app (for example, '
+              'google_play_short_description.txt and '
+              'google_play_full_description.txt). The Store Listing step copies '
+              'that folder, including its text documents and nested files, to '
+              '<destination>/<project>/store_listing.',
         ),
         SizedBox(height: 12),
         InfoCard(

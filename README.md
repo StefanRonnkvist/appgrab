@@ -64,6 +64,7 @@ metadata report (see below).
 | `scripts/*.ps1`, `tool/*.ps1` | `<project>/scripts\|tool/*` |
 | `store_listing/*.json` | `<project>/store_listing/*` |
 | `store_listing/**` | `<project>/store_listing/**` |
+| `store_listing/*.txt` (descriptions inside each app folder) | `<project>/store_listing/*` |
 | `.vscode/**/*.json` | `<project>/.vscode/**` |
 
 APK and AAB settings are file paths; App Grab searches their parent folders.
@@ -74,14 +75,22 @@ another.
 
 **Play Store icons:** configurable in Settings under **Copy Play Store Icons to
 Web**: an on/off switch (when off, the step is skipped in Automatic and its
-Manual button is hidden), the icon folder suffix (default `-icons`, e.g.
-`myapp-icons` for project `myapp`), the icon source path inside the icon folder
-(default `\android\play-store\512x512.png`), the icon file name written into the
-web folders (default `512x512.png`), an optional web build subfolder, and the
-destination web subfolder (default `\web`). Only immediate subfolders of the
-base folder are considered. The matching project must be selected and have
-`build/web`. The step writes the icon into the source web build and the
+Manual button is hidden), the icon folder suffix (default `-icons`), the icon
+source path inside the icon folder (default
+`\android\play-store\512x512.png`), the icon file name written into the web
+folders (default `512x512.png`), an optional web build subfolder, and the
+destination web subfolder (default `\web`). The app icons folder must lead with
+the same folder name as the app and sit in the same upper folder as the app
+(for example, `MyApp` and `MyApp-icons` side by side). Only immediate subfolders
+of the base folder are considered. The matching project must be selected and
+have `build/web`. The step writes the icon into the source web build and the
 destination web folder; unselected projects are left untouched.
+
+**Store listing folder:** `store_listing` should be created inside each app
+folder and contain the text documents that describe the app (for example,
+`google_play_short_description.txt` and `google_play_full_description.txt`).
+The Store Listing copy step copies that folder, including nested files, to
+`<destination>/<project>/store_listing`.
 
 **Clean Folders** only removes empty subfolders inside the destination project
 folders of the selected projects (including an empty project folder). It never
@@ -213,4 +222,4 @@ tab, and `store_listing/` against the app source.
 
 ## Version
 
-`0.1.70+71`
+`0.1.71+72`
