@@ -101,9 +101,21 @@ class ProcessService {
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
+    final scriptsFolder = normalizeRelativePath(
+      config.scriptsOutput,
+      fallback: AppGrabConfig.defaultScriptsOutput,
+    );
+    final toolFolder = normalizeRelativePath(
+      config.toolOutput,
+      fallback: AppGrabConfig.defaultToolOutput,
+    );
+    final storeListingFolder = normalizeRelativePath(
+      config.storeListingOutput,
+      fallback: AppGrabConfig.defaultStoreListingOutput,
+    );
     var copied = 0;
     for (final project in projects) {
-      for (final folder in <String>['scripts', 'tool']) {
+      for (final folder in <String>[scriptsFolder, toolFolder]) {
         copied += await _copyDirectFiles(
           config,
           project,
@@ -115,18 +127,19 @@ class ProcessService {
       copied += await _copyDirectFiles(
         config,
         project,
-        'store_listing',
-        'store_listing',
+        storeListingFolder,
+        storeListingFolder,
         const <String>['.json'],
       );
     }
     if (copied == 0) {
-      return 'No .ps1 or .json files found in the scripts or tool folders.';
+      return 'No .ps1 or .json files found in the scripts, tool, or '
+          'store_listing folders.';
     }
     return 'Copied $copied script or tool file(s) to destination folder(s).';
   }
 
-  /// Copies store_listing recursively, keeping structure.
+  /// Copies the store listing folder recursively, keeping structure.
   Future<String> copyStoreListing(
     AppGrabConfig config,
     List<String> projects,
@@ -134,21 +147,33 @@ class ProcessService {
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
+    final storeListingFolder = normalizeRelativePath(
+      config.storeListingOutput,
+      fallback: AppGrabConfig.defaultStoreListingOutput,
+    );
     var copied = 0;
     for (final project in projects) {
       copied += await _copyTree(
-        sourceDir: p.join(config.baseFolder, project, 'store_listing'),
-        targetDir: p.join(config.destinationFolder, project, 'store_listing'),
+        sourceDir: p.join(
+          config.baseFolder,
+          project,
+          storeListingFolder,
+        ),
+        targetDir: p.join(
+          config.destinationFolder,
+          project,
+          storeListingFolder,
+        ),
         accept: (_) => true,
       );
     }
     if (copied == 0) {
-      return 'No store_listing files found in the selected folders.';
+      return 'No store listing files found in the selected folders.';
     }
     return 'Copied $copied store listing file(s) to destination folder(s).';
   }
 
-  /// Copies .json files from the VS Code folder recursively.
+  /// Copies matching files from the VS Code folder recursively.
   Future<String> copyJsonFiles(
     AppGrabConfig config,
     List<String> projects,
@@ -156,15 +181,15 @@ class ProcessService {
     if (projects.isEmpty) {
       return 'No selected folders to process.';
     }
-    final relativeVscode = normalizeRelativePath(
+    final adapter = normalizeRelativePath(
       config.vscodeOutput,
       fallback: AppGrabConfig.defaultVscodeOutput,
     );
     var copied = 0;
     for (final project in projects) {
       copied += await _copyTree(
-        sourceDir: p.join(config.baseFolder, project, relativeVscode),
-        targetDir: p.join(config.destinationFolder, project, relativeVscode),
+        sourceDir: p.join(config.baseFolder, project, adapter),
+        targetDir: p.join(config.destinationFolder, project, adapter),
         accept: (relative) => hasExtension(relative, '.json'),
       );
     }

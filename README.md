@@ -8,13 +8,15 @@ macOS, Android (APK + App Bundle), iOS, and Web.
 
 - **Settings** persist a base folder, destination folder, the optional
   **Project Filter** (space/comma separated names), and the project-relative
-  output paths for Windows, APK, AAB, web, and `.vscode`. Only Base Folder and
+  output paths for Windows, APK, AAB, web, `.vscode`, `scripts`, `tool`, and
+  `store_listing`. Only Base Folder and
   Destination Folder have a **Browse** button; the output paths can be edited
   in the same dialog and default to the standard Flutter 3.x locations (leave a
   field empty to use its default):
   `\build\windows\x64\runner\Release`,
   `\build\app\outputs\apk\release\app-release.apk`,
-  `\build\app\outputs\bundle\release\app-release.aab`, `\build\web`, `\.vscode`.
+  `\build\app\outputs\bundle\release\app-release.aab`, `\build\web`, `\.vscode`,
+  `\scripts`, `\tool`, `\store_listing`.
   When the Project Filter is set, only project folders whose names contain one
   of the terms are listed.
 - **Folders** (a card on the App tab) lists the immediate subfolders of the
@@ -206,4 +208,4 @@ tab, and `store_listing/` against the app source.
 
 ## Version
 
-`0.1.68+69`
+`0.1.69+70`

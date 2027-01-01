@@ -7,6 +7,9 @@ void main() {
     const config = AppGrabConfig(
       baseFolder: r'G:\Projects',
       destinationFolder: r'G:\Release',
+      scriptsOutput: r'\my_scripts',
+      toolOutput: r'\my_tool',
+      storeListingOutput: r'\listing',
       projectFilter: 'app, other',
     );
 
@@ -21,6 +24,9 @@ void main() {
     expect(restored.aabOutput, AppGrabConfig.defaultAabOutput);
     expect(restored.webOutput, AppGrabConfig.defaultWebOutput);
     expect(restored.vscodeOutput, AppGrabConfig.defaultVscodeOutput);
+    expect(restored.scriptsOutput, r'\my_scripts');
+    expect(restored.toolOutput, r'\my_tool');
+    expect(restored.storeListingOutput, r'\listing');
     expect(restored.projectFilter, 'app, other');
   });
 
@@ -34,6 +40,12 @@ void main() {
     expect(config.aabOutput, AppGrabConfig.defaultAabOutput);
     expect(config.webOutput, AppGrabConfig.defaultWebOutput);
     expect(config.vscodeOutput, AppGrabConfig.defaultVscodeOutput);
+    expect(config.scriptsOutput, AppGrabConfig.defaultScriptsOutput);
+    expect(config.toolOutput, AppGrabConfig.defaultToolOutput);
+    expect(
+      config.storeListingOutput,
+      AppGrabConfig.defaultStoreListingOutput,
+    );
     expect(config.projectFilter, '');
   });
 
@@ -57,6 +69,16 @@ void main() {
     );
     expect(restored.apkOutput, AppGrabConfig.defaultApkOutput);
     expect(restored.aabOutput, AppGrabConfig.defaultAabOutput);
+  });
+
+  test('old prefs without folder keys use folder defaults', () {
+    final restored = AppGrabConfig.fromPreferencesMap(<String, String>{
+      'baseFolder': r'G:\Projects',
+      'destinationFolder': r'G:\Release',
+    });
+    expect(restored.scriptsOutput, r'\scripts');
+    expect(restored.toolOutput, r'\tool');
+    expect(restored.storeListingOutput, r'\store_listing');
   });
 
   test('project filter matches names case-insensitively by any term', () {

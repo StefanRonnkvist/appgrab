@@ -46,7 +46,10 @@ class HelpPage extends StatelessWidget {
               '- Android AAB Output: '
               '\\build\\app\\outputs\\bundle\\release\\app-release.aab\n'
               '- Web Output: \\build\\web\n'
-              '- VS Code Output: \\.vscode',
+              '- VS Code Output: \\.vscode\n'
+              '- Scripts Folder: \\scripts\n'
+              '- Tool Folder: \\tool\n'
+              '- Store Listing Folder: \\store_listing',
         ),
         SizedBox(height: 12),
         InfoCard(

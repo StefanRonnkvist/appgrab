@@ -7,6 +7,9 @@ class AppGrabConfig {
     this.aabOutput = defaultAabOutput,
     this.webOutput = defaultWebOutput,
     this.vscodeOutput = defaultVscodeOutput,
+    this.scriptsOutput = defaultScriptsOutput,
+    this.toolOutput = defaultToolOutput,
+    this.storeListingOutput = defaultStoreListingOutput,
     this.projectFilter = '',
   });
 
@@ -17,6 +20,15 @@ class AppGrabConfig {
   final String aabOutput;
   final String webOutput;
   final String vscodeOutput;
+
+  /// Project-relative source folder for direct `.ps1` files.
+  final String scriptsOutput;
+
+  /// Project-relative source folder for direct `.ps1` files.
+  final String toolOutput;
+
+  /// Project-relative source folder for the store listing copy step.
+  final String storeListingOutput;
 
   /// Optional space/comma separated filter applied to project folder names
   /// when collecting files. Empty means all folders are included.
@@ -30,6 +42,9 @@ class AppGrabConfig {
       r'\build\app\outputs\bundle\release\app-release.aab';
   static const String defaultWebOutput = r'\build\web';
   static const String defaultVscodeOutput = r'\.vscode';
+  static const String defaultScriptsOutput = r'\scripts';
+  static const String defaultToolOutput = r'\tool';
+  static const String defaultStoreListingOutput = r'\store_listing';
 
   static const AppGrabConfig defaults = AppGrabConfig(
     baseFolder: r'G:\My Drive',
@@ -44,6 +59,9 @@ class AppGrabConfig {
     String? aabOutput,
     String? webOutput,
     String? vscodeOutput,
+    String? scriptsOutput,
+    String? toolOutput,
+    String? storeListingOutput,
     String? projectFilter,
   }) {
     return AppGrabConfig(
@@ -54,6 +72,9 @@ class AppGrabConfig {
       aabOutput: aabOutput ?? this.aabOutput,
       webOutput: webOutput ?? this.webOutput,
       vscodeOutput: vscodeOutput ?? this.vscodeOutput,
+      scriptsOutput: scriptsOutput ?? this.scriptsOutput,
+      toolOutput: toolOutput ?? this.toolOutput,
+      storeListingOutput: storeListingOutput ?? this.storeListingOutput,
       projectFilter: projectFilter ?? this.projectFilter,
     );
   }
@@ -67,6 +88,9 @@ class AppGrabConfig {
       'aabOutput': aabOutput,
       'webOutput': webOutput,
       'vscodeOutput': vscodeOutput,
+      'scriptsOutput': scriptsOutput,
+      'toolOutput': toolOutput,
+      'storeListingOutput': storeListingOutput,
       'projectFilter': projectFilter,
     };
   }
@@ -77,7 +101,7 @@ class AppGrabConfig {
       if (value == null || value.trim().isEmpty) {
         return fallback;
       }
-      return value;
+      return value.trim();
     }
 
     return AppGrabConfig(
@@ -88,6 +112,9 @@ class AppGrabConfig {
       aabOutput: read('aabOutput', defaultAabOutput),
       webOutput: read('webOutput', defaultWebOutput),
       vscodeOutput: read('vscodeOutput', defaultVscodeOutput),
+      scriptsOutput: read('scriptsOutput', defaultScriptsOutput),
+      toolOutput: read('toolOutput', defaultToolOutput),
+      storeListingOutput: read('storeListingOutput', defaultStoreListingOutput),
       projectFilter: values['projectFilter']?.trim() ?? '',
     );
   }
@@ -124,3 +151,5 @@ List<String> applyProjectFilter(List<String> folders, String filter) {
       .where((folder) => matchesProjectFilter(folder, filter))
       .toList(growable: false);
 }
+
+

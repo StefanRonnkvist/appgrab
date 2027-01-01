@@ -17,6 +17,11 @@ Future<AppGrabConfig?> showSettingsDialog(
     'aabOutput': TextEditingController(text: current.aabOutput),
     'webOutput': TextEditingController(text: current.webOutput),
     'vscodeOutput': TextEditingController(text: current.vscodeOutput),
+    'scriptsOutput': TextEditingController(text: current.scriptsOutput),
+    'toolOutput': TextEditingController(text: current.toolOutput),
+    'storeListingOutput': TextEditingController(
+      text: current.storeListingOutput,
+    ),
     'projectFilter': TextEditingController(text: current.projectFilter),
   };
 
@@ -82,6 +87,21 @@ Future<AppGrabConfig?> showSettingsDialog(
                     hint: AppGrabConfig.defaultVscodeOutput,
                   ),
                   _settingsField(
+                    controllers['scriptsOutput']!,
+                    'Scripts Folder',
+                    hint: AppGrabConfig.defaultScriptsOutput,
+                  ),
+                  _settingsField(
+                    controllers['toolOutput']!,
+                    'Tool Folder',
+                    hint: AppGrabConfig.defaultToolOutput,
+                  ),
+                  _settingsField(
+                    controllers['storeListingOutput']!,
+                    'Store Listing Folder',
+                    hint: AppGrabConfig.defaultStoreListingOutput,
+                  ),
+                  _settingsField(
                     controllers['projectFilter']!,
                     'Project Filter (optional)',
                     hint:
@@ -111,6 +131,10 @@ Future<AppGrabConfig?> showSettingsDialog(
                     aabOutput: controllers['aabOutput']!.text.trim(),
                     webOutput: controllers['webOutput']!.text.trim(),
                     vscodeOutput: controllers['vscodeOutput']!.text.trim(),
+                    scriptsOutput: controllers['scriptsOutput']!.text.trim(),
+                    toolOutput: controllers['toolOutput']!.text.trim(),
+                    storeListingOutput: controllers['storeListingOutput']!.text
+                        .trim(),
                     projectFilter: controllers['projectFilter']!.text.trim(),
                   ),
                 );

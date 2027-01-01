@@ -144,6 +144,12 @@ class _ConfigSummary extends StatelessWidget {
             KeyValueRow(label: 'Android AAB Output', value: config.aabOutput),
             KeyValueRow(label: 'Web Output', value: config.webOutput),
             KeyValueRow(label: 'VS Code Output', value: config.vscodeOutput),
+            KeyValueRow(label: 'Scripts Folder', value: config.scriptsOutput),
+            KeyValueRow(label: 'Tool Folder', value: config.toolOutput),
+            KeyValueRow(
+              label: 'Store Listing Folder',
+              value: config.storeListingOutput,
+            ),
           ],
         ),
       ),
