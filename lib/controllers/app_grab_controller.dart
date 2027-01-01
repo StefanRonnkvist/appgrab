@@ -178,6 +178,10 @@ class AppGrabController extends ChangeNotifier {
       }
       final results = <String>[];
       for (final step in _buildSteps(selected)) {
+        if (step.label == _playStoreIconStepLabel &&
+            !_config.copyPlayStoreIcons) {
+          continue;
+        }
         try {
           results.add(await step.action());
         } catch (error) {
@@ -204,12 +208,20 @@ class AppGrabController extends ChangeNotifier {
   }
 
   /// The manual buttons. They run the same steps as Automatic, with Create
-  /// Project Folders shown last.
+  /// Project Folders shown last. Play Store Icons is only available in Manual
+  /// when enabled in Settings.
   List<ProcessStep> get manualSteps {
     final steps = _buildSteps(const <String>[]);
-    final create = steps.where((step) => step.label == 'Create Project Folders');
+    final create = steps.where(
+      (step) => step.label == 'Create Project Folders',
+    );
     return <ProcessStep>[
-      ...steps.where((step) => step.label != 'Create Project Folders'),
+      ...steps.where(
+        (step) =>
+            step.label != 'Create Project Folders' &&
+            (step.label != _playStoreIconStepLabel ||
+                _config.copyPlayStoreIcons),
+      ),
       ...create,
     ];
   }
@@ -260,7 +272,7 @@ class AppGrabController extends ChangeNotifier {
         action: () => _service.copyJsonFiles(config, projects),
       ),
       ProcessStep(
-        label: 'Copy Play Store Icons to Web',
+        label: _playStoreIconStepLabel,
         icon: Icons.image_outlined,
         action: () => _service.copyPlayStoreIconsToWeb(config, projects),
       ),
@@ -271,6 +283,8 @@ class AppGrabController extends ChangeNotifier {
       ),
     ];
   }
+
+  static const String _playStoreIconStepLabel = 'Copy Play Store Icons to Web';
 
   Future<void> _runStep(String label, Future<String> Function() action) async {
     _busy = true;
@@ -291,9 +305,8 @@ class AppGrabController extends ChangeNotifier {
   }
 
   /// Selected folders in display order (respecting the Project Filter).
-  List<String> orderedSelection() => visibleFolders
-      .where(_selectedFolders.contains)
-      .toList(growable: false);
+  List<String> orderedSelection() =>
+      visibleFolders.where(_selectedFolders.contains).toList(growable: false);
 
   Future<void> editSettings(BuildContext context) async {
     final result = await showSettingsDialog(context, _config);

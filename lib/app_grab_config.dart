@@ -10,6 +10,12 @@ class AppGrabConfig {
     this.scriptsOutput = defaultScriptsOutput,
     this.toolOutput = defaultToolOutput,
     this.storeListingOutput = defaultStoreListingOutput,
+    this.copyPlayStoreIcons = true,
+    this.iconFolderSuffix = defaultIconFolderSuffix,
+    this.iconSource = defaultIconSource,
+    this.iconFileName = defaultIconFileName,
+    this.iconWebSource = defaultIconWebSource,
+    this.iconWebTarget = defaultIconWebTarget,
     this.projectFilter = '',
   });
 
@@ -30,6 +36,25 @@ class AppGrabConfig {
   /// Project-relative source folder for the store listing copy step.
   final String storeListingOutput;
 
+  /// Whether the Automatic workflow copies Play Store icons into web builds.
+  final bool copyPlayStoreIcons;
+
+  /// Suffix that marks a sibling folder as an icon folder for a project
+  /// (e.g. `-icons` matches `myapp-icons` for project `myapp`).
+  final String iconFolderSuffix;
+
+  /// Source path inside an icon folder (relative to base folder).
+  final String iconSource;
+
+  /// File name used for the copied icon in the web folders.
+  final String iconFileName;
+
+  /// Subfolder inside the project's web output that receives the icon.
+  final String iconWebSource;
+
+  /// Destination subfolder inside `<destination>/<project>` for the icon.
+  final String iconWebTarget;
+
   /// Optional space/comma separated filter applied to project folder names
   /// when collecting files. Empty means all folders are included.
   final String projectFilter;
@@ -45,6 +70,11 @@ class AppGrabConfig {
   static const String defaultScriptsOutput = r'\scripts';
   static const String defaultToolOutput = r'\tool';
   static const String defaultStoreListingOutput = r'\store_listing';
+  static const String defaultIconFolderSuffix = '-icons';
+  static const String defaultIconSource = r'\android\play-store\512x512.png';
+  static const String defaultIconFileName = '512x512.png';
+  static const String defaultIconWebSource = '';
+  static const String defaultIconWebTarget = r'\web';
 
   static const AppGrabConfig defaults = AppGrabConfig(
     baseFolder: r'G:\My Drive',
@@ -62,6 +92,12 @@ class AppGrabConfig {
     String? scriptsOutput,
     String? toolOutput,
     String? storeListingOutput,
+    bool? copyPlayStoreIcons,
+    String? iconFolderSuffix,
+    String? iconSource,
+    String? iconFileName,
+    String? iconWebSource,
+    String? iconWebTarget,
     String? projectFilter,
   }) {
     return AppGrabConfig(
@@ -75,6 +111,12 @@ class AppGrabConfig {
       scriptsOutput: scriptsOutput ?? this.scriptsOutput,
       toolOutput: toolOutput ?? this.toolOutput,
       storeListingOutput: storeListingOutput ?? this.storeListingOutput,
+      copyPlayStoreIcons: copyPlayStoreIcons ?? this.copyPlayStoreIcons,
+      iconFolderSuffix: iconFolderSuffix ?? this.iconFolderSuffix,
+      iconSource: iconSource ?? this.iconSource,
+      iconFileName: iconFileName ?? this.iconFileName,
+      iconWebSource: iconWebSource ?? this.iconWebSource,
+      iconWebTarget: iconWebTarget ?? this.iconWebTarget,
       projectFilter: projectFilter ?? this.projectFilter,
     );
   }
@@ -91,6 +133,12 @@ class AppGrabConfig {
       'scriptsOutput': scriptsOutput,
       'toolOutput': toolOutput,
       'storeListingOutput': storeListingOutput,
+      'copyPlayStoreIcons': copyPlayStoreIcons ? 'true' : 'false',
+      'iconFolderSuffix': iconFolderSuffix,
+      'iconSource': iconSource,
+      'iconFileName': iconFileName,
+      'iconWebSource': iconWebSource,
+      'iconWebTarget': iconWebTarget,
       'projectFilter': projectFilter,
     };
   }
@@ -115,6 +163,14 @@ class AppGrabConfig {
       scriptsOutput: read('scriptsOutput', defaultScriptsOutput),
       toolOutput: read('toolOutput', defaultToolOutput),
       storeListingOutput: read('storeListingOutput', defaultStoreListingOutput),
+      copyPlayStoreIcons:
+          (values['copyPlayStoreIcons']?.trim().toLowerCase() ?? 'true') !=
+          'false',
+      iconFolderSuffix: read('iconFolderSuffix', defaultIconFolderSuffix),
+      iconSource: read('iconSource', defaultIconSource),
+      iconFileName: read('iconFileName', defaultIconFileName),
+      iconWebSource: read('iconWebSource', defaultIconWebSource),
+      iconWebTarget: read('iconWebTarget', defaultIconWebTarget),
       projectFilter: values['projectFilter']?.trim() ?? '',
     );
   }
@@ -151,5 +207,3 @@ List<String> applyProjectFilter(List<String> folders, String filter) {
       .where((folder) => matchesProjectFilter(folder, filter))
       .toList(growable: false);
 }
-
-

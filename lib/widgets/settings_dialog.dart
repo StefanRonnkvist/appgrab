@@ -9,6 +9,7 @@ Future<AppGrabConfig?> showSettingsDialog(
   AppGrabConfig current,
 ) async {
   final formKey = GlobalKey<FormState>();
+  var copyPlayStoreIcons = current.copyPlayStoreIcons;
   final controllers = <String, TextEditingController>{
     'baseFolder': TextEditingController(text: current.baseFolder),
     'destinationFolder': TextEditingController(text: current.destinationFolder),
@@ -22,6 +23,11 @@ Future<AppGrabConfig?> showSettingsDialog(
     'storeListingOutput': TextEditingController(
       text: current.storeListingOutput,
     ),
+    'iconFolderSuffix': TextEditingController(text: current.iconFolderSuffix),
+    'iconSource': TextEditingController(text: current.iconSource),
+    'iconFileName': TextEditingController(text: current.iconFileName),
+    'iconWebSource': TextEditingController(text: current.iconWebSource),
+    'iconWebTarget': TextEditingController(text: current.iconWebTarget),
     'projectFilter': TextEditingController(text: current.projectFilter),
   };
 
@@ -46,69 +52,115 @@ Future<AppGrabConfig?> showSettingsDialog(
           child: Form(
             key: formKey,
             child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  _folderField(
-                    controllers['baseFolder']!,
-                    'Base Folder',
-                    hint: AppGrabConfig.defaults.baseFolder,
-                    onBrowse: () => browse('baseFolder'),
-                  ),
-                  _folderField(
-                    controllers['destinationFolder']!,
-                    'Destination Folder',
-                    hint: AppGrabConfig.defaults.destinationFolder,
-                    onBrowse: () => browse('destinationFolder'),
-                  ),
-                  _settingsField(
-                    controllers['windowsOutput']!,
-                    'Windows EXE/MSIX Output',
-                    hint: AppGrabConfig.defaultWindowsOutput,
-                  ),
-                  _settingsField(
-                    controllers['apkOutput']!,
-                    'Android APK Output',
-                    hint: AppGrabConfig.defaultApkOutput,
-                  ),
-                  _settingsField(
-                    controllers['aabOutput']!,
-                    'Android AAB Output',
-                    hint: AppGrabConfig.defaultAabOutput,
-                  ),
-                  _settingsField(
-                    controllers['webOutput']!,
-                    'Web Output',
-                    hint: AppGrabConfig.defaultWebOutput,
-                  ),
-                  _settingsField(
-                    controllers['vscodeOutput']!,
-                    'VS Code Output',
-                    hint: AppGrabConfig.defaultVscodeOutput,
-                  ),
-                  _settingsField(
-                    controllers['scriptsOutput']!,
-                    'Scripts Folder',
-                    hint: AppGrabConfig.defaultScriptsOutput,
-                  ),
-                  _settingsField(
-                    controllers['toolOutput']!,
-                    'Tool Folder',
-                    hint: AppGrabConfig.defaultToolOutput,
-                  ),
-                  _settingsField(
-                    controllers['storeListingOutput']!,
-                    'Store Listing Folder',
-                    hint: AppGrabConfig.defaultStoreListingOutput,
-                  ),
-                  _settingsField(
-                    controllers['projectFilter']!,
-                    'Project Filter (optional)',
-                    hint:
-                        'Space or comma separated names to include, '
-                        'e.g. myapp other',
-                  ),
-                ],
+              child: StatefulBuilder(
+                builder: (context, setState) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    _folderField(
+                      controllers['baseFolder']!,
+                      'Base Folder',
+                      hint: AppGrabConfig.defaults.baseFolder,
+                      onBrowse: () => browse('baseFolder'),
+                    ),
+                    _folderField(
+                      controllers['destinationFolder']!,
+                      'Destination Folder',
+                      hint: AppGrabConfig.defaults.destinationFolder,
+                      onBrowse: () => browse('destinationFolder'),
+                    ),
+                    _settingsField(
+                      controllers['windowsOutput']!,
+                      'Windows EXE/MSIX Output',
+                      hint: AppGrabConfig.defaultWindowsOutput,
+                    ),
+                    _settingsField(
+                      controllers['apkOutput']!,
+                      'Android APK Output',
+                      hint: AppGrabConfig.defaultApkOutput,
+                    ),
+                    _settingsField(
+                      controllers['aabOutput']!,
+                      'Android AAB Output',
+                      hint: AppGrabConfig.defaultAabOutput,
+                    ),
+                    _settingsField(
+                      controllers['webOutput']!,
+                      'Web Output',
+                      hint: AppGrabConfig.defaultWebOutput,
+                    ),
+                    _settingsField(
+                      controllers['vscodeOutput']!,
+                      'VS Code Output',
+                      hint: AppGrabConfig.defaultVscodeOutput,
+                    ),
+                    _settingsField(
+                      controllers['scriptsOutput']!,
+                      'Scripts Folder',
+                      hint: AppGrabConfig.defaultScriptsOutput,
+                    ),
+                    _settingsField(
+                      controllers['toolOutput']!,
+                      'Tool Folder',
+                      hint: AppGrabConfig.defaultToolOutput,
+                    ),
+                    _settingsField(
+                      controllers['storeListingOutput']!,
+                      'Store Listing Folder',
+                      hint: AppGrabConfig.defaultStoreListingOutput,
+                    ),
+                    _settingsField(
+                      controllers['projectFilter']!,
+                      'Project Filter (optional)',
+                      hint:
+                          'Space or comma separated names to include, '
+                          'e.g. myapp other',
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Copy Play Store Icons to Web',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Copy Play Store icons'),
+                      subtitle: const Text(
+                        'Copy the icon of each sibling icon folder into the '
+                        "matching project's web build and destination web folder.",
+                      ),
+                      value: copyPlayStoreIcons,
+                      onChanged: (value) =>
+                          setState(() => copyPlayStoreIcons = value),
+                    ),
+                    _settingsField(
+                      controllers['iconFolderSuffix']!,
+                      'Icon Folder Suffix',
+                      hint: AppGrabConfig.defaultIconFolderSuffix,
+                    ),
+                    _settingsField(
+                      controllers['iconSource']!,
+                      'Icon Source Path (inside icon folder)',
+                      hint: AppGrabConfig.defaultIconSource,
+                    ),
+                    _settingsField(
+                      controllers['iconFileName']!,
+                      'Icon File Name in Web Folders',
+                      hint: AppGrabConfig.defaultIconFileName,
+                    ),
+                    _settingsField(
+                      controllers['iconWebSource']!,
+                      'Web Build Subfolder (optional)',
+                      hint: 'Leave empty for the web build folder root',
+                    ),
+                    _settingsField(
+                      controllers['iconWebTarget']!,
+                      'Destination Web Subfolder',
+                      hint: AppGrabConfig.defaultIconWebTarget,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -135,6 +187,13 @@ Future<AppGrabConfig?> showSettingsDialog(
                     toolOutput: controllers['toolOutput']!.text.trim(),
                     storeListingOutput: controllers['storeListingOutput']!.text
                         .trim(),
+                    copyPlayStoreIcons: copyPlayStoreIcons,
+                    iconFolderSuffix: controllers['iconFolderSuffix']!.text
+                        .trim(),
+                    iconSource: controllers['iconSource']!.text.trim(),
+                    iconFileName: controllers['iconFileName']!.text.trim(),
+                    iconWebSource: controllers['iconWebSource']!.text.trim(),
+                    iconWebTarget: controllers['iconWebTarget']!.text.trim(),
                     projectFilter: controllers['projectFilter']!.text.trim(),
                   ),
                 );

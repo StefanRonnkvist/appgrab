@@ -106,4 +106,32 @@ void main() {
     expect(controller.status, 'No selected folders to process.');
     expect(controller.orderedSelection(), isEmpty);
   });
+
+  testWidgets('play store icon step follows the Settings switch', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'copyPlayStoreIcons': 'false',
+    });
+    final disabled = AppGrabController(
+      settingsStore: const SettingsStore(),
+      storage: _FakeStorage(),
+    );
+    await tester.runAsync(disabled.initialize);
+    expect(
+      disabled.manualSteps.map((step) => step.label),
+      isNot(contains('Copy Play Store Icons to Web')),
+    );
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final enabled = AppGrabController(
+      settingsStore: const SettingsStore(),
+      storage: _FakeStorage(),
+    );
+    await tester.runAsync(enabled.initialize);
+    expect(
+      enabled.manualSteps.map((step) => step.label),
+      contains('Copy Play Store Icons to Web'),
+    );
+  });
 }

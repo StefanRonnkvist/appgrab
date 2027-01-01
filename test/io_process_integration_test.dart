@@ -30,10 +30,7 @@ void main() {
     temp = await Directory.systemTemp.createTemp('appgrab_it_');
     base = p.join(temp.path, 'base');
     dest = p.join(temp.path, 'dest');
-    config = AppGrabConfig(
-      baseFolder: base,
-      destinationFolder: dest,
-    );
+    config = AppGrabConfig(baseFolder: base, destinationFolder: dest);
     progress = <String>[];
     service = ProcessService(IoDirectoryStorage(), progress.add);
 
@@ -160,7 +157,10 @@ void main() {
       Directory(p.join(dest, 'empty', 'nested')).createSync(recursive: true);
       writeFile(p.join(dest, 'keep', 'file.txt'), 'x');
 
-      final result = await service.cleanFolders(config, <String>['empty', 'keep']);
+      final result = await service.cleanFolders(config, <String>[
+        'empty',
+        'keep',
+      ]);
 
       // The nested empty folder and the now-empty project folder are removed.
       expect(result, 'Removed 2 empty folder(s).');
@@ -209,6 +209,40 @@ void main() {
       expect(Directory(p.join(dest, 'other')).existsSync(), isFalse);
       expect(has('other/app-release.apk'), isFalse);
       expect(has('other/web/512x512.png'), isFalse);
+    },
+  );
+
+  test(
+    'icon copy uses the configured suffix, source, name and folders',
+    () async {
+      writeFile(p.join(base, 'demo-incons', 'icons', 'icon.png'), 'custom');
+      final custom = config.copyWith(
+        iconFolderSuffix: '-incons',
+        iconSource: r'\icons\icon.png',
+        iconFileName: 'icon.png',
+        iconWebSource: r'\assets',
+        iconWebTarget: r'\web\assets',
+      );
+
+      final result = await service.copyPlayStoreIconsToWeb(custom, <String>[
+        'demo',
+      ]);
+
+      expect(result, 'Copied 1 Play Store icon(s) to web folder(s).');
+      expect(
+        File(p.join(dest, 'demo', 'web', 'assets', 'icon.png'))
+            .readAsStringSync(),
+        'custom',
+      );
+      expect(
+        File(p.join(base, 'demo', 'build', 'web', 'assets', 'icon.png'))
+            .readAsStringSync(),
+        'custom',
+      );
+      expect(
+        File(p.join(dest, 'demo', 'web', '512x512.png')).existsSync(),
+        isFalse,
+      );
     },
   );
 

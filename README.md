@@ -72,11 +72,16 @@ path inside it; the folder is searched recursively either way. Copies replace
 same-path destination files, and flattened duplicate names overwrite one
 another.
 
-**Play Store icons:** a sibling folder whose name contains `-icons` (or legacy
-`-incons`) can provide `android/play-store/512x512.png`. Only immediate
-subfolders of the base folder are considered. The matching project must be
-selected and have `build/web`. The step writes the icon into the source web
-build and the destination web folder; unselected projects are left untouched.
+**Play Store icons:** configurable in Settings under **Copy Play Store Icons to
+Web**: an on/off switch (when off, the step is skipped in Automatic and its
+Manual button is hidden), the icon folder suffix (default `-icons`, e.g.
+`myapp-icons` for project `myapp`), the icon source path inside the icon folder
+(default `\android\play-store\512x512.png`), the icon file name written into the
+web folders (default `512x512.png`), an optional web build subfolder, and the
+destination web subfolder (default `\web`). Only immediate subfolders of the
+base folder are considered. The matching project must be selected and have
+`build/web`. The step writes the icon into the source web build and the
+destination web folder; unselected projects are left untouched.
 
 **Clean Folders** only removes empty subfolders inside the destination project
 folders of the selected projects (including an empty project folder). It never
@@ -208,4 +213,4 @@ tab, and `store_listing/` against the app source.
 
 ## Version
 
-`0.1.69+70`
+`0.1.70+71`

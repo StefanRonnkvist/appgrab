@@ -154,11 +154,7 @@ class ProcessService {
     var copied = 0;
     for (final project in projects) {
       copied += await _copyTree(
-        sourceDir: p.join(
-          config.baseFolder,
-          project,
-          storeListingFolder,
-        ),
+        sourceDir: p.join(config.baseFolder, project, storeListingFolder),
         targetDir: p.join(
           config.destinationFolder,
           project,
@@ -199,9 +195,10 @@ class ProcessService {
     return 'Copied $copied JSON file(s) from .vscode to destination folder(s).';
   }
 
-  /// Scans the base folder for sibling `*-icons` / `*-incons` folders that
-  /// provide `android/play-store/512x512.png`, then copies the icon into the
-  /// matching project's web build and destination web folder.
+  /// Scans the base folder for sibling icon folders (whose name ends with
+  /// [AppGrabConfig.iconFolderSuffix]), then copies the icon configured by
+  /// [AppGrabConfig.iconSource] into the matching project's web build and
+  /// destination web folder.
   Future<String> copyPlayStoreIconsToWeb(
     AppGrabConfig config,
     List<String> projects,
@@ -210,9 +207,29 @@ class ProcessService {
       return 'No selected folders to process.';
     }
     final selected = projects.toSet();
-    final relativeWeb = normalizeRelativePath(
-      config.webOutput,
-      fallback: AppGrabConfig.defaultWebOutput,
+    final suffix = config.iconFolderSuffix.trim().isEmpty
+        ? AppGrabConfig.defaultIconFolderSuffix
+        : config.iconFolderSuffix.trim();
+    final iconSource = normalizeRelativePath(
+      config.iconSource,
+      fallback: AppGrabConfig.defaultIconSource,
+    );
+    final iconFileName = config.iconFileName.trim().isEmpty
+        ? AppGrabConfig.defaultIconFileName
+        : config.iconFileName.trim();
+    final relativeWeb = p.join(
+      normalizeRelativePath(
+        config.webOutput,
+        fallback: AppGrabConfig.defaultWebOutput,
+      ),
+      normalizeRelativePath(
+        config.iconWebSource,
+        fallback: AppGrabConfig.defaultIconWebSource,
+      ),
+    );
+    final webTarget = normalizeRelativePath(
+      config.iconWebTarget,
+      fallback: AppGrabConfig.defaultIconWebTarget,
     );
     var copied = 0;
     for (final relative in await storage.listAllSubfolders(config.baseFolder)) {
@@ -222,20 +239,14 @@ class ProcessService {
         continue;
       }
       final name = p.basename(relative);
-      if (!_isIconFolder(name)) {
+      if (!name.endsWith(suffix)) {
         continue;
       }
-      final iconPath = p.join(
-        config.baseFolder,
-        relative,
-        'android',
-        'play-store',
-        '512x512.png',
-      );
+      final iconPath = p.join(config.baseFolder, relative, iconSource);
       if (!await storage.exists(iconPath)) {
         continue;
       }
-      final project = _projectNameFromIconFolder(name);
+      final project = _projectNameFromIconFolder(name, suffix);
       if (!selected.contains(project)) {
         continue;
       }
@@ -243,13 +254,13 @@ class ProcessService {
       if (!await storage.exists(webDir)) {
         continue;
       }
-      await storage.copyFile(iconPath, p.join(webDir, '512x512.png'));
+      await storage.copyFile(iconPath, p.join(webDir, iconFileName));
       await storage.copyFile(
         iconPath,
-        p.join(config.destinationFolder, project, 'web', '512x512.png'),
+        p.join(config.destinationFolder, project, webTarget, iconFileName),
       );
       copied++;
-      onProgress('Copied 512x512.png to $project');
+      onProgress('Copied $iconFileName to $project');
     }
     if (copied == 0) {
       return 'No matching Play Store icons and web folders found.';
@@ -439,16 +450,8 @@ class ProcessService {
     return copied;
   }
 
-
-
-  bool _isIconFolder(String name) {
-    return name.contains('-icons') || name.contains('-incons');
-  }
-
-  String _projectNameFromIconFolder(String name) {
-    final inconsIndex = name.indexOf('-incons');
-    final iconsIndex = name.indexOf('-icons');
-    final index = inconsIndex >= 0 ? inconsIndex : iconsIndex;
+  String _projectNameFromIconFolder(String name, String suffix) {
+    final index = name.length - suffix.length;
     if (index <= 0) {
       return name;
     }

@@ -42,10 +42,7 @@ void main() {
     expect(config.vscodeOutput, AppGrabConfig.defaultVscodeOutput);
     expect(config.scriptsOutput, AppGrabConfig.defaultScriptsOutput);
     expect(config.toolOutput, AppGrabConfig.defaultToolOutput);
-    expect(
-      config.storeListingOutput,
-      AppGrabConfig.defaultStoreListingOutput,
-    );
+    expect(config.storeListingOutput, AppGrabConfig.defaultStoreListingOutput);
     expect(config.projectFilter, '');
   });
 
@@ -79,6 +76,36 @@ void main() {
     expect(restored.scriptsOutput, r'\scripts');
     expect(restored.toolOutput, r'\tool');
     expect(restored.storeListingOutput, r'\store_listing');
+  });
+
+  test('play store icon settings persist with defaults', () {
+    const config = AppGrabConfig(
+      baseFolder: r'G:\Projects',
+      destinationFolder: r'G:\Release',
+      copyPlayStoreIcons: false,
+      iconFolderSuffix: '-incons',
+      iconSource: r'\icons\icon.png',
+      iconFileName: 'icon.png',
+      iconWebSource: r'\assets',
+      iconWebTarget: r'\web\assets',
+    );
+    final restored = AppGrabConfig.fromPreferencesMap(
+      config.toPreferencesMap(),
+    );
+    expect(restored.copyPlayStoreIcons, isFalse);
+    expect(restored.iconFolderSuffix, '-incons');
+    expect(restored.iconSource, r'\icons\icon.png');
+    expect(restored.iconFileName, 'icon.png');
+    expect(restored.iconWebSource, r'\assets');
+    expect(restored.iconWebTarget, r'\web\assets');
+
+    final defaults = AppGrabConfig.fromPreferencesMap(<String, String>{});
+    expect(defaults.copyPlayStoreIcons, isTrue);
+    expect(defaults.iconFolderSuffix, '-icons');
+    expect(defaults.iconSource, r'\android\play-store\512x512.png');
+    expect(defaults.iconFileName, '512x512.png');
+    expect(defaults.iconWebSource, '');
+    expect(defaults.iconWebTarget, r'\web');
   });
 
   test('project filter matches names case-insensitively by any term', () {

@@ -130,12 +130,18 @@ class HelpPage extends StatelessWidget {
           icon: Icons.image_outlined,
           title: 'Play Store icons',
           body:
-              'A sibling folder whose name contains -icons or -incons (an '
-              'immediate subfolder of the Base Folder) can provide '
-              'android/play-store/512x512.png. Its matching project must be '
-              'selected and have build/web. The icon is written into the source '
-              'web build and the destination web folder. Unselected projects '
-              'are left untouched.',
+              'Enable Copy Play Store icons in Settings to include this step in '
+              'the Automatic workflow; turn it off to skip the step (the manual '
+              'Copy Play Store Icons to Web button is shown only when enabled). '
+              'A sibling folder whose name ends with the Icon Folder Suffix '
+              '(default -icons, e.g. myapp-icons for project myapp) can provide '
+              'the Icon Source Path (default '
+              '\\android\\play-store\\512x512.png). Its matching project must be '
+              'selected and have build/web. The icon is written as the Icon File '
+              'Name (default 512x512.png) into the source web build (optionally '
+              'inside the Web Build Subfolder) and the destination web folder '
+              '(Destination Web Subfolder, default \\web). Unselected projects are '
+              'left untouched.',
         ),
         SizedBox(height: 12),
         InfoCard(

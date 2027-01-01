@@ -150,6 +150,27 @@ class _ConfigSummary extends StatelessWidget {
               label: 'Store Listing Folder',
               value: config.storeListingOutput,
             ),
+            KeyValueRow(
+              label: 'Copy Play Store Icons',
+              value: config.copyPlayStoreIcons ? 'Yes' : 'No',
+            ),
+            if (config.copyPlayStoreIcons) ...<Widget>[
+              KeyValueRow(
+                label: 'Icon Folder Suffix',
+                value: config.iconFolderSuffix,
+              ),
+              KeyValueRow(label: 'Icon Source', value: config.iconSource),
+              KeyValueRow(label: 'Icon File Name', value: config.iconFileName),
+              if (config.iconWebSource.trim().isNotEmpty)
+                KeyValueRow(
+                  label: 'Web Build Subfolder',
+                  value: config.iconWebSource,
+                ),
+              KeyValueRow(
+                label: 'Destination Web Subfolder',
+                value: config.iconWebTarget,
+              ),
+            ],
           ],
         ),
       ),
